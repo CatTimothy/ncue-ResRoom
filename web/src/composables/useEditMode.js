@@ -1,7 +1,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router';
-import { can } from './api.js';
-import { focusMain } from './page.js';
+import { can } from '../lib/api.js';
+import { focusMain } from '../lib/page.js';
 
 /**
  * 文章的編輯模式記在網址上（?edit=1、?new=1），清單的按鈕才能直接帶到這裡。

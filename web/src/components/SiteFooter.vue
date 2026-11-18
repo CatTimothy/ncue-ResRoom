@@ -1,8 +1,8 @@
 <script setup>
-import { can } from '../api.js';
-import { telHref } from '../format.js';
-import { siteConfig as config } from '../siteConfig.js';
-import { useTodayVisits } from '../useTodayVisits.js';
+import { can } from '../lib/api.js';
+import { telHref } from '../shared/format.js';
+import { siteConfig as config } from '../lib/siteConfig.js';
+import { useTodayVisits } from '../composables/useTodayVisits.js';
 
 const COPYRIGHT = 'CatTimothy';
 const GITHUB_URL = 'https://github.com/CatTimothy/ncue-ResRoom';

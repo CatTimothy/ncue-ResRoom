@@ -1,7 +1,7 @@
 <script setup>
 import { ref, useTemplateRef } from 'vue';
-import { can, importSiteData } from '../api.js';
-import { importQuestion, readSiteData } from '../siteData.js';
+import { can, importSiteData } from '../lib/api.js';
+import { importQuestion, readSiteData } from '../lib/siteData.js';
 import ExportSiteDataDialog from './ExportSiteDataDialog.vue';
 
 const busy = ref(false);

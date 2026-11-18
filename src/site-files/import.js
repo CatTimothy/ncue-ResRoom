@@ -1,4 +1,4 @@
-// 匯入網站資料：資料裡有的項目（site-data.json，見 web/src/siteDataParts.js）整份取代，其他的維持原狀。
+// 匯入網站資料：資料裡有的項目（site-data.json，見 web/src/shared/siteDataParts.js）整份取代，其他的維持原狀。
 // 先把圖片與文件寫進上傳資料夾、組好所有資料列，最後用 schema.sql 的 import_site() 一次寫入；
 // 任何一步失敗都會刪掉這次寫入的檔案，資料庫維持原狀
 import { basename, extname } from 'node:path';

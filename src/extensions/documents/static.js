@@ -1,5 +1,5 @@
 // 文件下載的靜態頁面，對應 web/src/extensions/documents 的畫面
-import { fileSizeText, groupDocuments } from '../../../web/src/format.js';
+import { fileSizeText, groupDocuments } from '../../../web/src/shared/format.js';
 import { emptyStatus, html, latest, listMeta, page } from '../../static-site/template.js';
 
 const documentsPage = (items) => page('/documents', '文件下載', (u) => html`

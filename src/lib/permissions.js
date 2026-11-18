@@ -1,10 +1,10 @@
 import { EXTENSION_METAS } from '../../web/src/extensions/meta.js';
-import { CORE_PERMISSIONS } from '../../web/src/reservedPaths.js';
+import { CORE_PERMISSIONS } from '../../web/src/shared/reservedPaths.js';
 
 /**
  * 所有權限：各擴充功能的（寫在 web/src/extensions/<名稱>/meta.js）加上核心的。新增核心權限時：
  * 1. 加在這裡（GraphQL 的 Permission 列舉會跟著更新）
- * 2. 在 web/src/permissions.js 加上顯示名稱
+ * 2. 在 web/src/shared/permissions.js 加上顯示名稱
  * 3. 用 withPermission / requirePermission 保護對應的操作，前端用 can() 決定要不要顯示按鈕
  * 4. 既有帳號不會自動得到新權限，需要的話由管理員勾選，或在 schema.sql 寫升級語句
  */

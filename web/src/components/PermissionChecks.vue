@@ -1,5 +1,5 @@
 <script setup>
-import { PERMISSIONS } from '../permissions.js';
+import { PERMISSIONS } from '../shared/permissions.js';
 
 const model = defineModel({ type: Array, required: true });
 </script>

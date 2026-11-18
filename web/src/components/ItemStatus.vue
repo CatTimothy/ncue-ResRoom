@@ -1,5 +1,5 @@
 <script setup>
-import { savedTimeText } from '../format.js';
+import { savedTimeText } from '../shared/format.js';
 
 defineProps({
   /** useCachedItem 的回傳值 */

@@ -28,7 +28,7 @@ const folders = (dir, file) => readdirSync(dir, { withFileTypes: true })
 
 /** 讀出每個擴充功能的 meta.js 並檢查；回傳依 order 排好的 [{ folder, meta }] */
 async function readExtensions() {
-  const { CORE_PATHS, CORE_PERMISSIONS } = await import(pathToFileURL(join(ROOT, 'web/src/reservedPaths.js')));
+  const { CORE_PATHS, CORE_PERMISSIONS } = await import(pathToFileURL(join(ROOT, 'web/src/shared/reservedPaths.js')));
   const web = folders(WEB_DIR, 'meta.js');
   const server = new Set(folders(SERVER_DIR, 'index.js'));
   const errors = [];
@@ -163,7 +163,7 @@ export default {
 `,
     [`web/src/extensions/${folder}/${page}.vue`]: `<script setup>
 import { ref } from 'vue';
-import { query } from '../../api.js';
+import { query } from '../../lib/api.js';
 import meta from './meta.js';
 
 const message = ref('');

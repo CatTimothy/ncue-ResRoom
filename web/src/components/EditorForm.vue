@@ -1,5 +1,5 @@
 <script setup>
-import { rocDateTimeText, wasEdited } from '../format.js';
+import { rocDateTimeText, wasEdited } from '../shared/format.js';
 
 defineProps({
   title: { type: String, required: true },

@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue';
-import { splitBody } from '../articleSegments.js';
+import { splitBody } from '../lib/articleSegments.js';
 import PhotoGallery from './PhotoGallery.vue';
 
 const props = defineProps({

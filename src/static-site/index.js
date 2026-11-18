@@ -5,9 +5,9 @@
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_IMAGES } from '../../web/src/defaultImages.js';
-import { telHref } from '../../web/src/format.js';
-import { mapMenus, menuLink, pagePath } from '../../web/src/navigation.js';
+import { DEFAULT_IMAGES } from '../../web/src/shared/defaultImages.js';
+import { telHref } from '../../web/src/shared/format.js';
+import { mapMenus, menuLink, pagePath } from '../../web/src/shared/navigation.js';
 import { enabledExtensions } from '../extensions/state.js';
 import { readNavigation } from '../graphql/navigation.js';
 import { renderPage } from '../lib/content.js';

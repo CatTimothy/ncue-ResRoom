@@ -1,7 +1,7 @@
 // 讀出網站資料的內容（還沒寫進資料庫）。圖片與文件只記路徑，用到時才用 source.read 讀取
 import { basename, extname, posix } from 'node:path';
-import { parsePageUrl } from '../../web/src/navigation.js';
-import { includedParts, MANIFEST } from '../../web/src/siteDataParts.js';
+import { parsePageUrl } from '../../web/src/shared/navigation.js';
+import { includedParts, MANIFEST } from '../../web/src/shared/siteDataParts.js';
 import { fail } from '../lib/errors.js';
 import { parseFrontMatter, textOf } from './format.js';
 
@@ -81,7 +81,7 @@ export async function readSite(source) {
   return {
     has,
     read: source.read,
-    /** 包含的項目（web/src/siteDataParts.js）；匯入時只取代這些，沒有包含的項目是空的 */
+    /** 包含的項目（web/src/shared/siteDataParts.js）；匯入時只取代這些，沒有包含的項目是空的 */
     parts,
     config: await partJson('config', 'site-config.json', null),
     navigation: await partJson('config', 'navigation.json', null),

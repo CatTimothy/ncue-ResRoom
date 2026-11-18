@@ -2,8 +2,8 @@
 // 資料取自 schema.sql 的 export_site()，同一個快照，輸出時有人在編輯也不會前後不一致
 import { stat } from 'node:fs/promises';
 import { extname, parse } from 'node:path';
-import { pagePath } from '../../web/src/navigation.js';
-import { DEFAULT_PARTS, MANIFEST } from '../../web/src/siteDataParts.js';
+import { pagePath } from '../../web/src/shared/navigation.js';
+import { DEFAULT_PARTS, MANIFEST } from '../../web/src/shared/siteDataParts.js';
 import { safeName, stringifyFrontMatter } from './format.js';
 
 const toCamelCase = (key) => key.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
@@ -24,7 +24,7 @@ const PART_TABLES = {
 };
 
 /**
- * parts：要輸出的項目（web/src/siteDataParts.js），寫在 site-data.json，匯入時只取代這些項目。
+ * parts：要輸出的項目（web/src/shared/siteDataParts.js），寫在 site-data.json，匯入時只取代這些項目。
  * users 是帳號（users.json：帳號、顯示名稱、權限與資料庫裡的密碼雜湊，不是密碼本身），只給有帳號管理權限的人。
  * 沒有輸出文件時，內文連到文件的網址維持原樣（匯入同一個網站時仍然有效）
  */

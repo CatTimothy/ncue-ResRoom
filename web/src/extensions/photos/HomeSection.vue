@@ -1,7 +1,7 @@
 <script setup>
-import { fetchAlbums } from '../../api.js';
+import { fetchAlbums } from '../../lib/api.js';
 import ListStatus from '../../components/ListStatus.vue';
-import { usePagedList } from '../../usePagedList.js';
+import { usePagedList } from '../../composables/usePagedList.js';
 import AlbumList from './AlbumList.vue';
 
 const albums = usePagedList(() => 'home:albums', fetchAlbums, 6);

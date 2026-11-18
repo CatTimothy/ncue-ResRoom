@@ -1,11 +1,11 @@
 <script setup>
 import { computed, reactive, useTemplateRef } from 'vue';
-import { can, deleteDocument, deleteDocuments, fetchDocuments } from '../../api.js';
+import { can, deleteDocument, deleteDocuments, fetchDocuments } from '../../lib/api.js';
 import DocumentEditor from './DocumentEditor.vue';
 import ListStatus from '../../components/ListStatus.vue';
-import { deleteQuestion, fileSizeText, groupDocuments } from '../../format.js';
-import { confirmDelete } from '../../page.js';
-import { usePagedList } from '../../usePagedList.js';
+import { deleteQuestion, fileSizeText, groupDocuments } from '../../shared/format.js';
+import { confirmDelete } from '../../lib/page.js';
+import { usePagedList } from '../../composables/usePagedList.js';
 
 const editor = useTemplateRef('editor');
 const list = usePagedList(() => 'documents', fetchDocuments, 50);

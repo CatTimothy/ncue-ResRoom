@@ -1,16 +1,16 @@
 <script setup>
 import { watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { can, deletePage, fetchPage, fetchPageSource, savePage } from '../api.js';
-import { replaceImageAlt } from '../articleSegments.js';
+import { can, deletePage, fetchPage, fetchPageSource, savePage } from '../lib/api.js';
+import { replaceImageAlt } from '../lib/articleSegments.js';
 import ArticleBody from '../components/ArticleBody.vue';
 import ItemStatus from '../components/ItemStatus.vue';
 import PageEditor from '../components/PageEditor.vue';
-import { rocDateTimeText } from '../format.js';
-import { pagePath } from '../navigation.js';
-import { confirmDelete } from '../page.js';
-import { useCachedItem } from '../useCachedItem.js';
-import { useEditMode } from '../useEditMode.js';
+import { rocDateTimeText } from '../shared/format.js';
+import { pagePath } from '../shared/navigation.js';
+import { confirmDelete } from '../lib/page.js';
+import { useCachedItem } from '../composables/useCachedItem.js';
+import { useEditMode } from '../composables/useEditMode.js';
 
 const props = defineProps({
   slug: { type: String, required: true },

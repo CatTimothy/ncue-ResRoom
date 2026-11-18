@@ -1,8 +1,8 @@
 <script setup>
 import { computed, ref, useTemplateRef } from 'vue';
-import { can } from '../api.js';
-import { siteDataUrl } from '../siteData.js';
-import { DEFAULT_PARTS, SITE_DATA_PARTS } from '../siteDataParts.js';
+import { can } from '../lib/api.js';
+import { siteDataUrl } from '../lib/siteData.js';
+import { DEFAULT_PARTS, SITE_DATA_PARTS } from '../shared/siteDataParts.js';
 import EditorDialog from './EditorDialog.vue';
 
 const dialog = useTemplateRef('dialog');

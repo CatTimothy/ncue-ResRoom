@@ -1,6 +1,6 @@
 <script setup>
 import { ref, useId, useTemplateRef } from 'vue';
-import { uploadContentImage } from '../api.js';
+import { uploadContentImage } from '../lib/api.js';
 
 const props = defineProps({
   label: { type: String, required: true },

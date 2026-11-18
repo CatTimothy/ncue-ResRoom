@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { EXTENSIONS } from '../extensions/index.js';
-import { isExtensionEnabled, siteConfig, siteImage } from '../siteConfig.js';
+import { isExtensionEnabled, siteConfig, siteImage } from '../lib/siteConfig.js';
 
 // 啟用中的擴充功能提供的區塊，例如最新消息、活動剪影
 const sections = computed(() => EXTENSIONS.filter((extension) => extension.home && isExtensionEnabled(extension.key)));

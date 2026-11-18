@@ -1,6 +1,6 @@
 import { ref } from 'vue';
-import { fetchTodayVisits, recordVisit } from './api.js';
-import { taipeiDay } from './format.js';
+import { fetchTodayVisits, recordVisit } from '../lib/api.js';
+import { taipeiDay } from '../shared/format.js';
 
 const KEY = 'resroom-visit-day';
 

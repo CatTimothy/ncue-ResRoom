@@ -1,5 +1,5 @@
 // 活動剪影的靜態頁面，對應 web/src/extensions/photos 的畫面
-import { parseAlbum, rocDateText, rocShortDate, wasEdited } from '../../../web/src/format.js';
+import { parseAlbum, rocDateText, rocShortDate, wasEdited } from '../../../web/src/shared/format.js';
 import { emptyStatus, HOME_CRUMB, html, latest, listMeta, page, raw } from '../../static-site/template.js';
 
 const HOME_ALBUMS = 6;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { can, contentVersion, currentUser, notice, uploadDocuments, uploadPhotos } from './api.js';
-import { permissionsText } from './permissions.js';
+import { permissionsText } from '../shared/permissions.js';
 
 const realFetch = globalThis.fetch;
 const realTimeout = globalThis.setTimeout;

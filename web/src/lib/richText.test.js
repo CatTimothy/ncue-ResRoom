@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { renderAnnouncement, renderPage } from '../../src/lib/content.js';
+import { renderAnnouncement, renderPage } from '../../../src/lib/content.js';
 import { roundTrip } from './richText.js';
 
-const seed = new URL('../../seed/', import.meta.url);
+const seed = new URL('../../../seed/', import.meta.url);
 const body = (text) => text.replace(/^---[\s\S]*?\n---[ \t]*\r?\n/, '');
 /** 比較顯示結果時忽略標籤之間的空白 */
 const shown = (html) => html.replace(/>\s+</g, '><').trim();

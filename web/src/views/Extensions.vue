@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue';
-import { can, setExtensionEnabled, userChecked } from '../api.js';
-import { extensionStates } from '../siteConfig.js';
+import { can, setExtensionEnabled, userChecked } from '../lib/api.js';
+import { extensionStates } from '../lib/siteConfig.js';
 
 const busy = ref(null);
 const error = ref('');

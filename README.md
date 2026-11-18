@@ -49,19 +49,19 @@ API 不在 `http://localhost:4000` 時，啟動前請設定 `API_URL`。
 - 各頁的文字內容與照片清單存在 `sessionStorage`：關閉分頁就清除，最多保留 1 小時，單筆超過 256 KB 不存。開頁時先顯示快取，再到背景向 API 更新。
 - 登入後新增、編輯或刪除內容時，會清除快取並重新取得目前頁面的內容。其他分頁或其他人的畫面會在下次開頁時更新。
 - 照片的壓縮版由瀏覽器依 `Cache-Control` 快取 1 小時，所以已刪除的照片在看過的瀏覽器裡最多還會留 1 小時。原始檔和文件不快取。
-- 修改快取資料的格式時，請更新 `web/src/cache.js` 的版本號。
+- 修改快取資料的格式時，請更新 `web/src/lib/cache.js` 的版本號。
 
 ### 管理內容
 
-按頁首右上角的「登入」會在目前的頁面上開啟登入視窗（舊的 `/login` 網址會回到首頁並開啟視窗），登入後留在原本的頁面。登入後，公告、相簿、照片、文件和頁面都會出現新增、編輯、刪除按鈕。公告和頁面按編輯後，會在原頁面直接切換成編輯模式（網址加上 `?edit=1`，新增時是 `?new=1`）；相簿、照片和文件則用視窗編輯。上傳照片時每張都有自己的說明，預設為檔名；之後在燈箱點說明文字就能直接修改。公告和頁面內文的圖片也一樣（需要該內容的權限），修改時會改寫內文裡的圖片語法；用 HTML 寫的頁面要到編輯畫面改。日期一律以民國輸入，例如 `115/11/04 15:20`。頁面的總覽在「所有頁面」（`/pages`），最上方是頁首選單（需要 `MANAGE_SITE_CONFIG`），下方列出網站功能（首頁、最新消息、活動剪影、文件下載）與所有頁面。有 `MANAGE_PAGES` 權限時，頁首會出現「新增頁面」按鈕。頁面網址的輸入框寫 `test` 會放在 `/pages/test`，開頭加上 `/`（例如 `/test`）會直接放在網站第一層（`pages.root`）；放在第一層時不能用 `announcements`、`photos`、`documents`、`pages`、`settings` 等網站已經用掉的網址（`web/src/navigation.js` 的 `RESERVED_SLUGS`）。編輯頁面時也可以修改網址，頁首選單會跟著改，但其他內容裡連到舊網址的連結不會改。新增的頁面會自動加到主選單的最後，不想放在選單上時，到頁首選單拖到「未加入」。頁面會記錄建立時間（`created_at`）、最後修改時間與最後編輯的帳號；頁面最下方顯示「最後編輯於…，編輯者：…」，編輯者是那個帳號的顯示名稱，沒有設定顯示名稱時只顯示時間（見「登入」）。有 `MANAGE_SITE_CONFIG` 權限時，頁首會出現「網站設定」（`/settings`，頁尾的「編輯頁尾」也連到這裡），可以修改：網站標題（瀏覽器分頁的標題）、標誌、網站圖示（favicon）、標誌旁的名稱、首頁的標題與主視覺圖片、頁尾的聯絡資訊（標題、電話、分機、開放時間、聯絡老師），以及主題。頁首選單（連結可以是頁面或首頁、最新消息、活動剪影、文件下載，存在 `navigation_links` 資料表）在「所有頁面」編輯。圖片透過 `uploadContentImage` 上傳，按「使用內建圖片」會改回 `web/public` 裡的圖片。Copyright 固定為 CatTimothy（寫在 `web/src/components/SiteFooter.vue`），年份和今日訪問人數由系統產生。帳號用 `npm run create-user -- <username>` 建立。
+按頁首右上角的「登入」會在目前的頁面上開啟登入視窗（舊的 `/login` 網址會回到首頁並開啟視窗），登入後留在原本的頁面。登入後，公告、相簿、照片、文件和頁面都會出現新增、編輯、刪除按鈕。公告和頁面按編輯後，會在原頁面直接切換成編輯模式（網址加上 `?edit=1`，新增時是 `?new=1`）；相簿、照片和文件則用視窗編輯。上傳照片時每張都有自己的說明，預設為檔名；之後在燈箱點說明文字就能直接修改。公告和頁面內文的圖片也一樣（需要該內容的權限），修改時會改寫內文裡的圖片語法；用 HTML 寫的頁面要到編輯畫面改。日期一律以民國輸入，例如 `115/11/04 15:20`。頁面的總覽在「所有頁面」（`/pages`），最上方是頁首選單（需要 `MANAGE_SITE_CONFIG`），下方列出網站功能（首頁、最新消息、活動剪影、文件下載）與所有頁面。有 `MANAGE_PAGES` 權限時，頁首會出現「新增頁面」按鈕。頁面網址的輸入框寫 `test` 會放在 `/pages/test`，開頭加上 `/`（例如 `/test`）會直接放在網站第一層（`pages.root`）；放在第一層時不能用 `announcements`、`photos`、`documents`、`pages`、`settings` 等網站已經用掉的網址（`web/src/shared/navigation.js` 的 `RESERVED_SLUGS`）。編輯頁面時也可以修改網址，頁首選單會跟著改，但其他內容裡連到舊網址的連結不會改。新增的頁面會自動加到主選單的最後，不想放在選單上時，到頁首選單拖到「未加入」。頁面會記錄建立時間（`created_at`）、最後修改時間與最後編輯的帳號；頁面最下方顯示「最後編輯於…，編輯者：…」，編輯者是那個帳號的顯示名稱，沒有設定顯示名稱時只顯示時間（見「登入」）。有 `MANAGE_SITE_CONFIG` 權限時，頁首會出現「網站設定」（`/settings`，頁尾的「編輯頁尾」也連到這裡），可以修改：網站標題（瀏覽器分頁的標題）、標誌、網站圖示（favicon）、標誌旁的名稱、首頁的標題與主視覺圖片、頁尾的聯絡資訊（標題、電話、分機、開放時間、聯絡老師），以及主題。頁首選單（連結可以是頁面或首頁、最新消息、活動剪影、文件下載，存在 `navigation_links` 資料表）在「所有頁面」編輯。圖片透過 `uploadContentImage` 上傳，按「使用內建圖片」會改回 `web/public` 裡的圖片。Copyright 固定為 CatTimothy（寫在 `web/src/components/SiteFooter.vue`），年份和今日訪問人數由系統產生。帳號用 `npm run create-user -- <username>` 建立。
 
-公告和頁面使用像文書處理器的文字編輯器（Tiptap，`web/src/components/RichTextEditor.vue`，只在管理員開啟時下載）：直接看到排版後的樣子，工具列有段落樣式（內文、標題）、粗體、斜體、刪除線、連結、項目符號、編號、引言、分隔線、圖片、文件與表格。存檔仍是 Markdown，格式定義在 `web/src/richText.js`；只提供 Markdown 寫得出來、網站也會顯示的格式，所以沒有底線、文字顏色與對齊。頁面也可以在編輯畫面改選 HTML，改用純文字的輸入框（切換格式不會轉換已輸入的內容）。工具列的「圖片」、把圖片拖進內容區或貼上，都會自動上傳並插入圖片。有 `MANAGE_DOCUMENTS` 權限且文件下載功能啟用時，工具列還有「文件」，也可以把文件拖進內容區（拖曳時游標會標示插入的位置）：文件會透過 `uploadDocument` 上傳並插入下載連結，同時列在「文件下載」頁；在該頁刪除文件後，內容裡的連結會失效。沒有任何公告、頁面或網站設定引用（`schema.sql` 的 `image_references`）、且超過 1 天的圖片，會在下次上傳內文圖片時清除。
+公告和頁面使用像文書處理器的文字編輯器（Tiptap，`web/src/components/RichTextEditor.vue`，只在管理員開啟時下載）：直接看到排版後的樣子，工具列有段落樣式（內文、標題）、粗體、斜體、刪除線、連結、項目符號、編號、引言、分隔線、圖片、文件與表格。存檔仍是 Markdown，格式定義在 `web/src/lib/richText.js`；只提供 Markdown 寫得出來、網站也會顯示的格式，所以沒有底線、文字顏色與對齊。頁面也可以在編輯畫面改選 HTML，改用純文字的輸入框（切換格式不會轉換已輸入的內容）。工具列的「圖片」、把圖片拖進內容區或貼上，都會自動上傳並插入圖片。有 `MANAGE_DOCUMENTS` 權限且文件下載功能啟用時，工具列還有「文件」，也可以把文件拖進內容區（拖曳時游標會標示插入的位置）：文件會透過 `uploadDocument` 上傳並插入下載連結，同時列在「文件下載」頁；在該頁刪除文件後，內容裡的連結會失效。沒有任何公告、頁面或網站設定引用（`schema.sql` 的 `image_references`）、且超過 1 天的圖片，會在下次上傳內文圖片時清除。
 
 ### 網站資料的輸出與匯入
 
 網站設定頁最下方的「網站資料」可以把網站輸出成一個 ZIP 檔，或匯入這樣的檔案，用來備份、直接修改後再匯入，或搬到另一個網站。需要帳號管理以外的所有權限（`src/lib/permissions.js` 的 `SITE_DATA_PERMISSIONS`），因為輸出包含未發布的內容，匯入會取代內容。也可以直接呼叫：`GET /site-data` 下載，`POST /site-data`（請求內容就是 ZIP 檔本身）匯入，都要帶登入的 cookie。
 
-按「輸出網站資料」會開啟視窗（`web/src/components/ExportSiteDataDialog.vue`），勾選要輸出的項目（`web/src/siteDataParts.js`，直接呼叫時寫成 `GET /site-data?parts=pages,announcements`，沒寫時是帳號以外的所有項目）：頁面（`pages`）、公告（`announcements`）、相簿與照片（`albums`）、文件（`documents`）、網站設定與頁首選單（`config`）、擴充功能的啟用狀態（`extensions`）、訪問統計（`visits`）、帳號與密碼（`users`）。
+按「輸出網站資料」會開啟視窗（`web/src/components/ExportSiteDataDialog.vue`），勾選要輸出的項目（`web/src/shared/siteDataParts.js`，直接呼叫時寫成 `GET /site-data?parts=pages,announcements`，沒寫時是帳號以外的所有項目）：頁面（`pages`）、公告（`announcements`）、相簿與照片（`albums`）、文件（`documents`）、網站設定與頁首選單（`config`）、擴充功能的啟用狀態（`extensions`）、訪問統計（`visits`）、帳號與密碼（`users`）。
 
 - 匯入時只取代資料裡有的項目，其他的維持原狀。包含哪些項目寫在 `site-data.json`（`{ "parts": ["pages", ...] }`）；沒有這個檔案時（`seed/`、舊版輸出的資料）視為所有內容，訪問統計與帳號則看有沒有 `visits.json`、`users.json`。
 - 內文圖片跟著用到它的頁面、公告與網站設定一起輸出。匯入後，原本的內文圖片沒有任何內容在用的會刪除。
@@ -99,9 +99,9 @@ title: 資源教室簡介
 - 登入狀態不包含在內。頁面的 `updatedBy` 是最後編輯的帳號，匯入後沒有同名的帳號時不會記錄。
 - 匯入有 `users.json` 的資料要有 `MANAGE_USERS`，會整份取代帳號：不在檔案裡的帳號刪除，其餘的更新密碼雜湊、權限與顯示名稱；密碼雜湊不同的帳號（包括匯入的人自己）會登出所有裝置。檔案裡至少要有一個有 `MANAGE_USERS` 的帳號，密碼雜湊要是 `src/lib/password.js` 的 scrypt 格式，否則整份不匯入。權限只保留這個網站有的。
 - 匯入時先把圖片與文件寫進上傳資料夾，再用 `schema.sql` 的 `import_site()` 一次取代資料庫裡的資料；任何一步失敗，網站都維持原狀。成功後，被取代的相簿照片與文件檔案會被刪除。公告與相簿寫了 `id` 時沿用，網址不會改變。
-- 瀏覽器會先讀出 ZIP 的檔案清單與 `site-data.json`，顯示會取代哪些項目與各類內容的數量，請管理員確認後才上傳（`web/src/siteData.js`、`web/src/zipIndex.js`）。上傳的 ZIP 會先存成暫存檔，所以要有足夠的磁碟空間；反向代理也要放寬請求大小與逾時限制。
+- 瀏覽器會先讀出 ZIP 的檔案清單與 `site-data.json`，顯示會取代哪些項目與各類內容的數量，請管理員確認後才上傳（`web/src/lib/siteData.js`、`web/src/shared/zipIndex.js`）。上傳的 ZIP 會先存成暫存檔，所以要有足夠的磁碟空間；反向代理也要放寬請求大小與逾時限制。
 - `npm run seed-content` 讀的也是這個格式，但只會補上沒有的內容，不會取代。
-- 新增資料表或欄位時，輸出在 `src/site-files/export.js`（資料表屬於哪個項目寫在 `PART_TABLES`）、匯入在 `src/site-files/import.js`、讀取在 `src/site-files/read.js`；資料表也要加在 `schema.sql` 的 `site_data_tables()`。新增項目時加在 `web/src/siteDataParts.js`。
+- 新增資料表或欄位時，輸出在 `src/site-files/export.js`（資料表屬於哪個項目寫在 `PART_TABLES`）、匯入在 `src/site-files/import.js`、讀取在 `src/site-files/read.js`；資料表也要加在 `schema.sql` 的 `site_data_tables()`。新增項目時加在 `web/src/shared/siteDataParts.js`。
 
 ### 靜態網站
 
@@ -274,6 +274,20 @@ src/
 ├─ lib/               # 登入狀態、密碼、權限檢查、錯誤、內容消毒、檔案儲存
 └─ scripts/           # create-user、seed-content、extensions（擴充功能的產生與清單）
 ```
+
+```text
+web/src/
+├─ main.js、App.vue、router.js、style.css   # 入口、外框、路由與全站樣式
+├─ views/             # 有自己網址的頁面（首頁、所有頁面、網站設定等）
+├─ components/        # 共用的元件（編輯視窗、文字編輯器、帳號管理等）
+├─ extensions/        # 擴充功能的畫面；meta.js、index.js 由 npm run extensions:sync 產生
+├─ composables/       # Vue 組合函式 use*.js（快取的內容、分頁清單、編輯狀態等）
+├─ lib/               # 前端用的工具：GraphQL 與快取（api.js、cache.js）、網站設定、主題、文字編輯器的格式等
+└─ shared/            # 伺服器也會 import 的模組：日期格式、網址與選單、權限、網站資料的項目與 ZIP 目錄。
+                      # 只能用標準的 JavaScript，不能用 Vue 或瀏覽器才有的 API
+```
+
+測試（`*.test.js`）放在被測的檔案旁邊，在 `web/` 執行 `npm test`。
 
 `src/graphql/` 的每個檔案都包含該功能的 GraphQL schema 和 resolver。新增核心功能後，要在 `src/graphql/index.js` 註冊；網站功能（有自己的網址的）寫成擴充功能。
 

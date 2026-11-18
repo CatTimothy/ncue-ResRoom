@@ -1,8 +1,8 @@
 <script setup>
 import { ref, useTemplateRef, watch } from 'vue';
-import { currentUser, deleteUser, fetchUsers } from '../api.js';
-import { confirmDelete } from '../page.js';
-import { permissionsText } from '../permissions.js';
+import { currentUser, deleteUser, fetchUsers } from '../lib/api.js';
+import { confirmDelete } from '../lib/page.js';
+import { permissionsText } from '../shared/permissions.js';
 import AddUserDialog from './AddUserDialog.vue';
 import EditPermissionsDialog from './EditPermissionsDialog.vue';
 

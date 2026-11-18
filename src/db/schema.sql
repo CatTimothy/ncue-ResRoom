@@ -373,7 +373,7 @@ BEGIN
       ) AS x
     WHERE x.service IS NOT NULL OR x.slug IN (SELECT slug FROM pages);
   ELSE
-    -- 新的網站只有網站功能；頁面由 npm run seed-content 加入，和 web/src/navigation.js 的 DEFAULT_NAVIGATION 一致
+    -- 新的網站只有網站功能；頁面由 npm run seed-content 加入，和 web/src/shared/navigation.js 的 DEFAULT_NAVIGATION 一致
     INSERT INTO navigation_links (menu, position, service) VALUES
       ('UTILITY', 0, 'HOME'), ('MAIN', 0, 'ANNOUNCEMENTS'), ('MAIN', 1, 'PHOTOS');
   END IF;

@@ -1,7 +1,7 @@
 // 網站資料的 ZIP（src/site-files，和 seed/ 同樣的資料夾結構）。匯入前先在瀏覽器讀出內容摘要，讓管理員確認
-import { EXTENSION_METAS } from './extensions/meta.js';
-import { includedParts, MANIFEST, SITE_DATA_PARTS } from './siteDataParts.js';
-import { readZipEntry, readZipIndex, siteFilePaths, siteSummary } from './zipIndex.js';
+import { EXTENSION_METAS } from '../extensions/meta.js';
+import { includedParts, MANIFEST, SITE_DATA_PARTS } from '../shared/siteDataParts.js';
+import { readZipEntry, readZipIndex, siteFilePaths, siteSummary } from '../shared/zipIndex.js';
 
 /** 輸出與匯入網站資料的網址（src/http/site-data.js） */
 export const SITE_DATA_URL = '/site-data';

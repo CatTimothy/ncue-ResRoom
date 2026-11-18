@@ -1,6 +1,6 @@
 import { ref, watch } from 'vue';
-import { contentVersion } from './api.js';
-import { cache } from './cache.js';
+import { contentVersion } from '../lib/api.js';
+import { cache } from '../lib/cache.js';
 
 const API_PAGE_LIMIT = 100;
 

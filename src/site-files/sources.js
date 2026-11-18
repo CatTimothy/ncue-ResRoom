@@ -2,7 +2,7 @@
 import { open, readdir, readFile, stat } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
-import { readZipEntry, readZipIndex, siteFilePaths } from '../../web/src/zipIndex.js';
+import { readZipEntry, readZipIndex, siteFilePaths } from '../../web/src/shared/zipIndex.js';
 import { fail } from '../lib/errors.js';
 
 function checked(names) {

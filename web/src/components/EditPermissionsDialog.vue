@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue';
-import { setDisplayName, setUserPermissions } from '../api.js';
-import { useEditor } from '../useEditor.js';
+import { setDisplayName, setUserPermissions } from '../lib/api.js';
+import { useEditor } from '../composables/useEditor.js';
 import EditorDialog from './EditorDialog.vue';
 import PermissionChecks from './PermissionChecks.vue';
 

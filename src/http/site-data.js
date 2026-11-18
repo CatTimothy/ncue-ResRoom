@@ -4,7 +4,7 @@ import { rm } from 'node:fs/promises';
 import { pipeline, Readable } from 'node:stream';
 import { pipeline as pipelineAsync } from 'node:stream/promises';
 import { GraphQLError } from 'graphql';
-import { DEFAULT_PARTS, orderParts, SITE_DATA_PARTS } from '../../web/src/siteDataParts.js';
+import { DEFAULT_PARTS, orderParts, SITE_DATA_PARTS } from '../../web/src/shared/siteDataParts.js';
 import { hasPermission } from '../lib/guards.js';
 import { SITE_DATA_PERMISSIONS } from '../lib/permissions.js';
 import { createZip } from '../lib/zip.js';
@@ -16,7 +16,7 @@ import { isAllowedOrigin } from './request-guard.js';
 
 /**
  * GET 下載網站資料（ZIP，資料夾結構和 seed/ 一樣），POST 上傳同樣格式的 ZIP，取代資料裡有的項目。
- * 下載時用 ?parts=pages,announcements 選擇項目（web/src/siteDataParts.js），沒寫時是 DEFAULT_PARTS；帳號（users）要有帳號管理權限
+ * 下載時用 ?parts=pages,announcements 選擇項目（web/src/shared/siteDataParts.js），沒寫時是 DEFAULT_PARTS；帳號（users）要有帳號管理權限
  */
 export const SITE_DATA_PATH = '/site-data';
 

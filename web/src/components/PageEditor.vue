@@ -1,9 +1,9 @@
 <script setup>
 import { computed, defineAsyncComponent, ref } from 'vue';
-import { fetchPageSource, savePage } from '../api.js';
-import { pagePath, parsePageUrl, RESERVED_SLUGS } from '../navigation.js';
-import { useLeaveGuard } from '../useEditMode.js';
-import { useEditor } from '../useEditor.js';
+import { fetchPageSource, savePage } from '../lib/api.js';
+import { pagePath, parsePageUrl, RESERVED_SLUGS } from '../shared/navigation.js';
+import { useLeaveGuard } from '../composables/useEditMode.js';
+import { useEditor } from '../composables/useEditor.js';
 import EditorForm from './EditorForm.vue';
 
 const RichTextEditor = defineAsyncComponent(() => import('./RichTextEditor.vue'));

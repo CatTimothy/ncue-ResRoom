@@ -1,6 +1,6 @@
 <script setup>
 import { nextTick, ref, useTemplateRef, watch } from 'vue';
-import { useEditor } from '../useEditor.js';
+import { useEditor } from '../composables/useEditor.js';
 
 const props = defineProps({
   photo: { type: Object, required: true },

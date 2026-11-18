@@ -1,4 +1,4 @@
-import { markdownLink } from './format.js';
+import { markdownLink } from '../shared/format.js';
 
 const isBlankText = (node) => node.nodeType === 3 && !node.textContent.trim();
 // 頁面的 HTML 指定了尺寸、樣式或錨點時，表示作者要自己控制這張圖

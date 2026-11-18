@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue';
-import { changePassword, currentUser } from '../api.js';
-import { useEditor } from '../useEditor.js';
+import { changePassword, currentUser } from '../lib/api.js';
+import { useEditor } from '../composables/useEditor.js';
 
 const EMPTY = { currentPassword: '', newPassword: '', confirmation: '' };
 const { form, busy, error, reset, run } = useEditor(EMPTY);

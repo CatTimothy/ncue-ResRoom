@@ -2,10 +2,10 @@
 // 像文書處理器的文字編輯器：直接看到排版後的樣子，存檔仍是 Markdown（格式見 ../richText.js）
 import { EditorContent, useEditor } from '@tiptap/vue-3';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
-import { can, uploadContentImage, uploadDocuments } from '../api.js';
-import { DOCUMENT_ACCEPT, parseDocumentName } from '../format.js';
-import { richTextExtensions } from '../richText.js';
-import { isExtensionEnabled } from '../siteConfig.js';
+import { can, uploadContentImage, uploadDocuments } from '../lib/api.js';
+import { DOCUMENT_ACCEPT, parseDocumentName } from '../shared/format.js';
+import { richTextExtensions } from '../lib/richText.js';
+import { isExtensionEnabled } from '../lib/siteConfig.js';
 
 const props = defineProps({
   modelValue: { type: String, required: true },

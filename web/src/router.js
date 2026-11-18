@@ -1,10 +1,10 @@
 import { nextTick } from 'vue';
 import { createRouter, createWebHistory } from 'vue-router';
 import { extensionRoutes } from './extensions/index.js';
-import { canAnimate } from './motion.js';
-import { BUILT_IN_PAGES } from './navigation.js';
-import { focusMain, setTitle } from './page.js';
-import { isExtensionEnabled } from './siteConfig.js';
+import { canAnimate } from './lib/motion.js';
+import { BUILT_IN_PAGES } from './shared/navigation.js';
+import { focusMain, setTitle } from './lib/page.js';
+import { isExtensionEnabled } from './lib/siteConfig.js';
 import Extensions from './views/Extensions.vue';
 import Home from './views/Home.vue';
 import NotFound from './views/NotFound.vue';

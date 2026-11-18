@@ -1,9 +1,9 @@
 <script setup>
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { saveAlbum } from '../../api.js';
-import { taipeiDay } from '../../format.js';
-import { useEditor } from '../../useEditor.js';
+import { saveAlbum } from '../../lib/api.js';
+import { taipeiDay } from '../../shared/format.js';
+import { useEditor } from '../../composables/useEditor.js';
 import EditorDialog from '../../components/EditorDialog.vue';
 import RocDateInput from '../../components/RocDateInput.vue';
 

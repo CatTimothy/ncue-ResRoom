@@ -15,8 +15,8 @@ import { seedContent } from '../src/db/seed.js';
 import { createStorage } from '../src/lib/storage.js';
 import { DEFAULT_USER, defaultPasswordUsers, ensureDefaultUser, saveUser } from '../src/lib/password.js';
 import { ALL_PERMISSIONS } from '../src/lib/permissions.js';
-import { DEFAULT_NAVIGATION } from '../web/src/navigation.js';
-import { PERMISSIONS as WEB_PERMISSIONS } from '../web/src/permissions.js';
+import { DEFAULT_NAVIGATION } from '../web/src/shared/navigation.js';
+import { PERMISSIONS as WEB_PERMISSIONS } from '../web/src/shared/permissions.js';
 
 const USER = { username: 'admin', password: 'admin-password-123' };
 const PASSWORD = 'other-password-1234';

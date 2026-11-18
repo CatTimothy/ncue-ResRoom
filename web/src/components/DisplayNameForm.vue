@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue';
-import { currentUser, setDisplayName } from '../api.js';
-import { useEditor } from '../useEditor.js';
+import { currentUser, setDisplayName } from '../lib/api.js';
+import { useEditor } from '../composables/useEditor.js';
 
 const { form, changed, busy, error, reset, run } = useEditor({ displayName: currentUser.value?.displayName ?? '' });
 const success = ref('');

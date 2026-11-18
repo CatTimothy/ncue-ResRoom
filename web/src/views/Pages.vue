@@ -1,17 +1,17 @@
 <script setup>
 import { computed, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { can, deletePage, fetchPages, saveNavigation } from '../api.js';
+import { can, deletePage, fetchPages, saveNavigation } from '../lib/api.js';
 import ItemStatus from '../components/ItemStatus.vue';
 import NavEditor from '../components/NavEditor.vue';
 import PageEditor from '../components/PageEditor.vue';
-import { linkInput, mapMenus, navigationKeys, pagePath, SERVICES } from '../navigation.js';
-import { rocDateTimeText } from '../format.js';
-import { confirmDelete } from '../page.js';
-import { isExtensionEnabled, navigation } from '../siteConfig.js';
-import { useCachedItem } from '../useCachedItem.js';
-import { useEditMode, useLeaveGuard } from '../useEditMode.js';
-import { useEditor } from '../useEditor.js';
+import { linkInput, mapMenus, navigationKeys, pagePath, SERVICES } from '../shared/navigation.js';
+import { rocDateTimeText } from '../shared/format.js';
+import { confirmDelete } from '../lib/page.js';
+import { isExtensionEnabled, navigation } from '../lib/siteConfig.js';
+import { useCachedItem } from '../composables/useCachedItem.js';
+import { useEditMode, useLeaveGuard } from '../composables/useEditMode.js';
+import { useEditor } from '../composables/useEditor.js';
 
 const router = useRouter();
 const { active: creating, close } = useEditMode('MANAGE_PAGES', 'new');

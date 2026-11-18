@@ -1,9 +1,9 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref, useId, useTemplateRef } from 'vue';
-import { deleteAlbum } from '../../api.js';
-import { albumPhotosKey, cache } from '../../cache.js';
-import { albumDeleteQuestion } from '../../format.js';
-import { confirmDelete } from '../../page.js';
+import { deleteAlbum } from '../../lib/api.js';
+import { albumPhotosKey, cache } from '../../lib/cache.js';
+import { albumDeleteQuestion } from '../../shared/format.js';
+import { confirmDelete } from '../../lib/page.js';
 import AlbumHeader from './AlbumHeader.vue';
 import AlbumPhotos from './AlbumPhotos.vue';
 

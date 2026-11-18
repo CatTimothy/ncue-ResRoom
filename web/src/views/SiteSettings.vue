@@ -1,16 +1,16 @@
 <script setup>
 import { watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { can, currentUser, saveSiteSettings, userChecked } from '../api.js';
+import { can, currentUser, saveSiteSettings, userChecked } from '../lib/api.js';
 import EditorForm from '../components/EditorForm.vue';
 import ImageField from '../components/ImageField.vue';
 import SiteData from '../components/SiteData.vue';
 import StaticSite from '../components/StaticSite.vue';
-import { DEFAULT_IMAGES, siteConfig } from '../siteConfig.js';
-import { SITE_DATA_PERMISSIONS } from '../siteData.js';
-import { defaultColors, THEME_COLORS } from '../theme.js';
-import { useLeaveGuard } from '../useEditMode.js';
-import { useEditor } from '../useEditor.js';
+import { DEFAULT_IMAGES, siteConfig } from '../lib/siteConfig.js';
+import { SITE_DATA_PERMISSIONS } from '../lib/siteData.js';
+import { defaultColors, THEME_COLORS } from '../lib/theme.js';
+import { useLeaveGuard } from '../composables/useEditMode.js';
+import { useEditor } from '../composables/useEditor.js';
 
 const MAX_TEACHERS = 10;
 const THEMES = {

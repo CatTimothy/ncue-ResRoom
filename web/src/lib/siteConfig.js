@@ -1,8 +1,8 @@
 import { computed, watchEffect } from 'vue';
 import { fetchExtensions, fetchNavigation, fetchSiteConfig } from './api.js';
-import { DEFAULT_IMAGES } from './defaultImages.js';
+import { DEFAULT_IMAGES } from '../shared/defaultImages.js';
 import { pageName } from './page.js';
-import { useCachedItem } from './useCachedItem.js';
+import { useCachedItem } from '../composables/useCachedItem.js';
 
 export { DEFAULT_IMAGES };
 

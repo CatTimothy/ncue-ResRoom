@@ -1,4 +1,4 @@
-import { EXTENSION_METAS } from './extensions/meta.js';
+import { EXTENSION_METAS } from '../extensions/meta.js';
 
 /** 權限與顯示名稱，要和 src/lib/permissions.js 一致；順序就是畫面上的順序。擴充功能的權限寫在各自的 meta.js */
 export const PERMISSIONS = {

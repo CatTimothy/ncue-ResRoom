@@ -1,6 +1,6 @@
 <script setup>
 import { ref, useTemplateRef, watch } from 'vue';
-import { fromRocInput, toRocInput } from '../format.js';
+import { fromRocInput, toRocInput } from '../shared/format.js';
 
 // 瀏覽器內建的日期欄位只能顯示西元年，所以用文字欄位輸入民國日期。
 // v-model 的值維持西元格式（YYYY-MM-DD 或 YYYY-MM-DDTHH:mm），格式不正確時為空字串。

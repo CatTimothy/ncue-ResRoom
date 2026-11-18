@@ -1,4 +1,4 @@
-import { pagePath, RESERVED_SLUGS } from '../../web/src/navigation.js';
+import { pagePath, RESERVED_SLUGS } from '../../web/src/shared/navigation.js';
 import { extname } from 'node:path';
 import { renderPage } from '../lib/content.js';
 import { fail } from '../lib/errors.js';

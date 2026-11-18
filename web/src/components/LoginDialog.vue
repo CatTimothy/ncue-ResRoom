@@ -1,7 +1,7 @@
 <script setup>
 import { reactive } from 'vue';
-import { login } from '../api.js';
-import { useEditor } from '../useEditor.js';
+import { login } from '../lib/api.js';
+import { useEditor } from '../composables/useEditor.js';
 import EditorDialog from './EditorDialog.vue';
 
 // 登入是浮在目前頁面上的視窗，登入後留在原本的頁面。

@@ -1,4 +1,4 @@
-import { EXTENSION_METAS } from './extensions/meta.js';
+import { EXTENSION_METAS } from '../extensions/meta.js';
 import { CORE_PATHS } from './reservedPaths.js';
 
 /** 常用頁面的預設標題：頁面還沒建立時顯示 */

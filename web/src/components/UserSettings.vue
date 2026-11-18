@@ -1,6 +1,6 @@
 <script setup>
 import { nextTick, ref, useId, useTemplateRef } from 'vue';
-import { can } from '../api.js';
+import { can } from '../lib/api.js';
 import ChangePasswordForm from './ChangePasswordForm.vue';
 import DisplayNameForm from './DisplayNameForm.vue';
 import UserManager from './UserManager.vue';

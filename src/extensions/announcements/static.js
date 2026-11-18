@@ -1,7 +1,7 @@
 // 最新消息的靜態頁面，對應 web/src/extensions/announcements 的畫面
 import {
   groupByYear, monthDayText, rocDateText, rocDateTimeText, rocShortDate, wasEdited,
-} from '../../../web/src/format.js';
+} from '../../../web/src/shared/format.js';
 import { renderAnnouncement } from '../../lib/content.js';
 import {
   articleBody, emptyStatus, excerpt, firstImage, HOME_CRUMB, html, latest, listMeta, page, textOf,

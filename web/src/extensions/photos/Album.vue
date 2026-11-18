@@ -1,14 +1,14 @@
 <script setup>
 import { useTemplateRef } from 'vue';
 import { useRouter } from 'vue-router';
-import { can, deleteAlbum, fetchAlbum } from '../../api.js';
+import { can, deleteAlbum, fetchAlbum } from '../../lib/api.js';
 import AlbumEditor from './AlbumEditor.vue';
 import AlbumHeader from './AlbumHeader.vue';
 import AlbumPhotos from './AlbumPhotos.vue';
 import ItemStatus from '../../components/ItemStatus.vue';
-import { albumDeleteQuestion } from '../../format.js';
-import { confirmDelete } from '../../page.js';
-import { useCachedItem } from '../../useCachedItem.js';
+import { albumDeleteQuestion } from '../../shared/format.js';
+import { confirmDelete } from '../../lib/page.js';
+import { useCachedItem } from '../../composables/useCachedItem.js';
 
 const props = defineProps({ id: { type: String, required: true } });
 

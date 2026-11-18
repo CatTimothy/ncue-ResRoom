@@ -1,16 +1,16 @@
 <script setup>
 import { computed, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { can, currentUser, logout, notice } from './api.js';
+import { can, currentUser, logout, notice } from './lib/api.js';
 import LoginDialog from './components/LoginDialog.vue';
 import SiteFooter from './components/SiteFooter.vue';
 import UserSettings from './components/UserSettings.vue';
 import { isDisabledRoute } from './router.js';
 import NotFound from './views/NotFound.vue';
-import { DEFAULT_NAVIGATION, mapMenus, menuLink } from './navigation.js';
-import { navigation, siteConfig, siteImage } from './siteConfig.js';
-import { themeMode, toggleTheme } from './theme.js';
-import { useDropdown } from './useDropdown.js';
+import { DEFAULT_NAVIGATION, mapMenus, menuLink } from './shared/navigation.js';
+import { navigation, siteConfig, siteImage } from './lib/siteConfig.js';
+import { themeMode, toggleTheme } from './lib/theme.js';
+import { useDropdown } from './composables/useDropdown.js';
 
 const route = useRoute();
 const router = useRouter();

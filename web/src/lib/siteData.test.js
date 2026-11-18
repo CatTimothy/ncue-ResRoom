@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createZip } from '../../src/lib/zip.js';
-import { SITE_DATA_PERMISSIONS as SERVER_PERMISSIONS } from '../../src/lib/permissions.js';
+import { createZip } from '../../../src/lib/zip.js';
+import { SITE_DATA_PERMISSIONS as SERVER_PERMISSIONS } from '../../../src/lib/permissions.js';
 import { importQuestion, partsText, readSiteData, SITE_DATA_PERMISSIONS, siteDataUrl } from './siteData.js';
 
 async function zipFile(names, data = {}) {

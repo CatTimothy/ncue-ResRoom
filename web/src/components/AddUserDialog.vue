@@ -1,7 +1,7 @@
 <script setup>
-import { createUser } from '../api.js';
-import { PERMISSIONS } from '../permissions.js';
-import { useEditor } from '../useEditor.js';
+import { createUser } from '../lib/api.js';
+import { PERMISSIONS } from '../shared/permissions.js';
+import { useEditor } from '../composables/useEditor.js';
 import EditorDialog from './EditorDialog.vue';
 import PermissionChecks from './PermissionChecks.vue';
 

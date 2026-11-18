@@ -1,8 +1,8 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { fetchAlbums, updatePhoto, uploadPhotos } from '../api.js';
-import { fileBaseName } from '../format.js';
-import { useEditor } from '../useEditor.js';
+import { fetchAlbums, updatePhoto, uploadPhotos } from '../lib/api.js';
+import { fileBaseName } from '../shared/format.js';
+import { useEditor } from '../composables/useEditor.js';
 import EditorDialog from './EditorDialog.vue';
 
 const props = defineProps({ albumId: { type: String, required: true } });

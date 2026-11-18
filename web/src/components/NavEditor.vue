@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, ref, useId, useTemplateRef } from 'vue';
-import { allLinks, editorRows, moveLink, SERVICES } from '../navigation.js';
+import { allLinks, editorRows, moveLink, SERVICES } from '../shared/navigation.js';
 
 /** 頁首選單 { utility: [key], main: [key] }；key 見 navigation.js 的 menuLink */
 const navigation = defineModel({ type: Object, required: true });

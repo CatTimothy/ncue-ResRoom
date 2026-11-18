@@ -1,8 +1,8 @@
 <script setup>
 import { computed, nextTick, ref, useTemplateRef } from 'vue';
-import { can, deletePhoto, updatePhoto } from '../api.js';
-import { canAnimate } from '../motion.js';
-import { confirmDelete } from '../page.js';
+import { can, deletePhoto, updatePhoto } from '../lib/api.js';
+import { canAnimate } from '../lib/motion.js';
+import { confirmDelete } from '../lib/page.js';
 import PhotoCaption from './PhotoCaption.vue';
 import PhotoEditor from './PhotoEditor.vue';
 

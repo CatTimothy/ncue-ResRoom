@@ -48,7 +48,7 @@ src/extensions/
 
 - 兩邊的資料夾都在（只有一邊時會列出缺少的檔案）
 - 資料夾名稱只有小寫英文、數字與連字號
-- `key`、`path`、權限沒有重複，也沒有和核心功能衝突（核心功能的網址與權限在 `web/src/reservedPaths.js`）
+- `key`、`path`、權限沒有重複，也沒有和核心功能衝突（核心功能的網址與權限在 `web/src/shared/reservedPaths.js`）
 
 `npm run extensions:sync -- --check` 只檢查清單是否最新，不寫入；適合放在 CI。
 
@@ -104,11 +104,11 @@ export default {
 
 | 來源 | 用途 |
 | --- | --- |
-| `../../api.js` 的 `query(查詢, 變數)` | 送出 GraphQL 查詢，回傳唯一一個欄位的值 |
-| `../../api.js` 的 `mutate(查詢, 變數, 提示文字)` | 會改變內容的請求：完成後清除快取、更新畫面並顯示提示 |
-| `../../api.js` 的 `can(權限)` | 目前的帳號有沒有這項權限，決定要不要顯示管理按鈕 |
-| `../../siteConfig.js` 的 `isExtensionEnabled(key)` | 其他擴充功能是否啟用 |
-| `../../useCachedItem.js`、`../../usePagedList.js` | 有本地快取的單筆內容、可以載入更多的清單 |
+| `../../lib/api.js` 的 `query(查詢, 變數)` | 送出 GraphQL 查詢，回傳唯一一個欄位的值 |
+| `../../lib/api.js` 的 `mutate(查詢, 變數, 提示文字)` | 會改變內容的請求：完成後清除快取、更新畫面並顯示提示 |
+| `../../lib/api.js` 的 `can(權限)` | 目前的帳號有沒有這項權限，決定要不要顯示管理按鈕 |
+| `../../lib/siteConfig.js` 的 `isExtensionEnabled(key)` | 其他擴充功能是否啟用 |
+| `../../composables/useCachedItem.js`、`../../composables/usePagedList.js` | 有本地快取的單筆內容、可以載入更多的清單 |
 | `../../components/` | `EditorForm`、`EditorDialog`、`ListStatus`、`RichTextEditor`（文字編輯器）等元件 |
 
 樣式寫在 `web/src/style.css`，沿用 `page`、`stop`、`document-list` 等既有的 class，深色模式才會一致。

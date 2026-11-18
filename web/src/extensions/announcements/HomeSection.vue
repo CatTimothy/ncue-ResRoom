@@ -1,7 +1,7 @@
 <script setup>
-import { fetchAnnouncements } from '../../api.js';
+import { fetchAnnouncements } from '../../lib/api.js';
 import ListStatus from '../../components/ListStatus.vue';
-import { usePagedList } from '../../usePagedList.js';
+import { usePagedList } from '../../composables/usePagedList.js';
 import AnnouncementList from './AnnouncementList.vue';
 
 const announcements = usePagedList(() => 'home:announcements', fetchAnnouncements, 5);

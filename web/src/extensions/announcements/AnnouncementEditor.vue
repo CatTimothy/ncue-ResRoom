@@ -1,9 +1,9 @@
 <script setup>
 import { defineAsyncComponent, ref } from 'vue';
-import { fetchAnnouncementSource, saveAnnouncement } from '../../api.js';
-import { fromLocalInput, toLocalInput } from '../../format.js';
-import { useLeaveGuard } from '../../useEditMode.js';
-import { useEditor } from '../../useEditor.js';
+import { fetchAnnouncementSource, saveAnnouncement } from '../../lib/api.js';
+import { fromLocalInput, toLocalInput } from '../../shared/format.js';
+import { useLeaveGuard } from '../../composables/useEditMode.js';
+import { useEditor } from '../../composables/useEditor.js';
 import EditorForm from '../../components/EditorForm.vue';
 import RocDateInput from '../../components/RocDateInput.vue';
 
