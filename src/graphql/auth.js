@@ -1,7 +1,7 @@
 import { fail, gqlError } from '../lib/errors.js';
 import { requirePermission, requireUser, withPermission } from '../lib/guards.js';
 import { checkPasswordStrength, hashPassword, MAX_PASSWORD_LENGTH, usesDefaultPassword, verifyPassword } from '../lib/password.js';
-import { ALL_PERMISSIONS } from '../lib/permissions.js';
+import { ALL_PERMISSIONS, normalizePermissions } from '../lib/permissions.js';
 
 export const authTypeDefs = /* GraphQL */ `
   enum Permission {
@@ -39,9 +39,6 @@ export const authTypeDefs = /* GraphQL */ `
     deleteUser(username: String!): Boolean!
   }
 `;
-
-/** 去除重複，並依固定順序儲存 */
-const normalize = (permissions) => ALL_PERMISSIONS.filter((permission) => permissions.includes(permission));
 
 const MAX_ATTEMPTS = 10;
 const WINDOW_MS = 15 * 60 * 1000;
@@ -138,7 +135,7 @@ export function createAuthResolvers({ db, sessions }) {
             INSERT INTO users (username, password_hash, permissions, display_name) VALUES ($1, $2, $3, $4)
             ON CONFLICT (username) DO NOTHING
             RETURNING *
-          `).get(username, await hashPassword(password), normalize(permissions), displayName ?? '');
+          `).get(username, await hashPassword(password), normalizePermissions(permissions), displayName ?? '');
           return user ?? fail(`帳號「${username}」已經存在`);
         },
 
@@ -150,7 +147,7 @@ export function createAuthResolvers({ db, sessions }) {
               SELECT 1 FROM users WHERE username = $3 AND 'MANAGE_USERS' = ANY (permissions) FOR SHARE
             )
             RETURNING *
-          `).get(username, normalize(permissions), context.user.username);
+          `).get(username, normalizePermissions(permissions), context.user.username);
           return user ?? fail(`找不到帳號「${username}」`);
         },
 

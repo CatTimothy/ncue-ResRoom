@@ -1,6 +1,7 @@
 // 讀出網站資料的內容（還沒寫進資料庫）。圖片與文件只記路徑，用到時才用 source.read 讀取
 import { basename, extname, posix } from 'node:path';
 import { parsePageUrl } from '../../web/src/navigation.js';
+import { includedParts, MANIFEST } from '../../web/src/siteDataParts.js';
 import { fail } from '../lib/errors.js';
 import { parseFrontMatter, textOf } from './format.js';
 
@@ -22,7 +23,11 @@ export async function readSite(source) {
       return fail(`「${path}」不是正確的 JSON`);
     }
   }
-  const under = (dir) => paths.filter((path) => path.startsWith(`${dir}/`));
+  // 只讀包含的項目：pages/、announcements/、albums/、documents/ 的資料夾名稱就是項目代號
+  const parts = includedParts(await json(MANIFEST, null), paths);
+  const included = (part) => parts.includes(part);
+  const under = (dir) => (included(dir.split('/')[0]) ? paths.filter((path) => path.startsWith(`${dir}/`)) : []);
+  const partJson = (part, path, fallback) => (included(part) ? json(path, fallback) : fallback);
 
   const pages = [];
   for (const path of under('pages')) {
@@ -58,7 +63,7 @@ export async function readSite(source) {
   }
 
   // 文件的分類是所在的資料夾，標題是檔名；documents.json 可以另外寫標題、分類與建立時間
-  const index = new Map((await json(DOCUMENT_INDEX, [])).map((item) => [item.file, item]));
+  const index = new Map((await partJson('documents', DOCUMENT_INDEX, [])).map((item) => [item.file, item]));
   const documents = under('documents').filter((path) => path !== DOCUMENT_INDEX).map((path) => {
     const file = path.slice('documents/'.length);
     const meta = index.get(file) ?? {};
@@ -76,10 +81,13 @@ export async function readSite(source) {
   return {
     has,
     read: source.read,
-    config: await json('site-config.json', null),
-    navigation: await json('navigation.json', null),
-    visits: await json('visits.json', []),
-    extensions: await json('extensions.json', {}),
+    /** 包含的項目（web/src/siteDataParts.js）；匯入時只取代這些，沒有包含的項目是空的 */
+    parts,
+    config: await partJson('config', 'site-config.json', null),
+    navigation: await partJson('config', 'navigation.json', null),
+    visits: await partJson('visits', 'visits.json', []),
+    users: await partJson('users', 'users.json', []),
+    extensions: await partJson('extensions', 'extensions.json', {}),
     pages,
     announcements,
     albums,

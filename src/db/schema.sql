@@ -478,36 +478,62 @@ CREATE OR REPLACE FUNCTION array_reversed(items TEXT[]) RETURNS TEXT[] LANGUAGE 
 $$;
 
 -- 網站資料的輸出與匯入（src/http/site-data.js）包含的資料表，依匯入的順序（被參照的在前）。
--- 帳號與登入狀態不包含在內。新增資料表時加在這裡
+-- 帳號是另外勾選才輸出的（見 import_site），登入狀態不包含在內。新增資料表時加在這裡
 CREATE OR REPLACE FUNCTION site_data_tables() RETURNS TEXT[] LANGUAGE sql IMMUTABLE AS $$
   SELECT ARRAY['pages', 'announcements', 'albums', 'photos', 'documents', 'site_config', 'navigation_links', 'daily_visits', 'extensions']
 $$;
 
--- 所有網站資料，{"資料表": [資料列, ...]}，欄位名稱是 snake_case。
+-- 指定的網站資料表（site_data_tables() 裡的，或 users），{"資料表": [資料列, ...]}，欄位名稱是 snake_case。
 -- STABLE 函式裡的查詢共用同一個快照，輸出時有人在編輯也不會得到前後不一致的資料
-CREATE OR REPLACE FUNCTION export_site() RETURNS JSONB LANGUAGE plpgsql STABLE AS $$
+DROP FUNCTION IF EXISTS export_site();
+CREATE OR REPLACE FUNCTION export_site(names TEXT[]) RETURNS JSONB LANGUAGE plpgsql STABLE AS $$
 DECLARE
   tbl TEXT;
   rows JSONB;
   result JSONB := '{}';
 BEGIN
-  FOREACH tbl IN ARRAY site_data_tables() LOOP
+  FOREACH tbl IN ARRAY ARRAY(SELECT unnest(site_data_tables() || 'users'::TEXT) INTERSECT SELECT unnest(names)) LOOP
     EXECUTE format('SELECT COALESCE(jsonb_agg(to_jsonb(t)), ''[]'') FROM %I t', tbl) INTO rows;
     result := result || jsonb_build_object(tbl, rows);
   END LOOP;
   RETURN result;
 END $$;
 
--- 用 export_site() 的資料整份取代網站資料；失敗時整份都不變。
--- 只寫入資料裡有的欄位，舊版輸出的資料缺少新欄位時使用預設值；資料裡沒有的資料表會變成空的
+-- 用 export_site() 格式的資料取代網站資料；失敗時整份都不變。
+-- 只寫入資料裡有的欄位，舊版輸出的資料缺少新欄位時使用預設值；資料裡沒有的資料表（輸出時沒有勾選的項目）維持原狀。
+-- photos 只新增不刪除：相簿照片隨著相簿刪除，內文圖片可能還有沒取代的內容在用，由 src/site-files/import.js 匯入後清除沒人用的。
+-- 只取代頁面時，頁首選單保留，拿掉已經不存在的頁面（刪除頁面時選單上的連結會跟著刪除，所以先存起來再寫回）。
+-- 有 users 時也整份取代帳號：不在資料裡的帳號刪除，其他的更新密碼雜湊、權限與顯示名稱；密碼改變的帳號會登出所有裝置
 CREATE OR REPLACE FUNCTION import_site(tables JSONB) RETURNS VOID LANGUAGE plpgsql AS $$
 DECLARE
   tbl TEXT;
   cols TEXT;
+  keep_links BOOLEAN := tables ? 'pages' AND NOT tables ? 'navigation_links';
 BEGIN
+  IF keep_links THEN
+    CREATE TEMP TABLE kept_links AS SELECT * FROM navigation_links;
+    DELETE FROM navigation_links;
+  END IF;
+
   FOREACH tbl IN ARRAY array_reversed(site_data_tables()) LOOP
+    CONTINUE WHEN tbl = 'photos' OR jsonb_typeof(tables -> tbl) IS DISTINCT FROM 'array';
     EXECUTE format('DELETE FROM %I', tbl);
   END LOOP;
+
+  -- 頁面已經刪除，所以刪除帳號不會影響 pages.updated_by；寫入頁面前帳號要先就位
+  IF jsonb_typeof(tables -> 'users') = 'array' THEN
+    CREATE TEMP TABLE imported_users AS
+      SELECT username, password_hash, COALESCE(permissions, '{}') AS permissions, COALESCE(display_name, '') AS display_name
+      FROM jsonb_populate_recordset(NULL::users, tables -> 'users');
+    DELETE FROM sessions s USING users u, imported_users i
+      WHERE s.username = u.username AND i.username = u.username AND i.password_hash IS DISTINCT FROM u.password_hash;
+    DELETE FROM users WHERE username NOT IN (SELECT username FROM imported_users);
+    INSERT INTO users (username, password_hash, permissions, display_name)
+      SELECT username, password_hash, permissions, display_name FROM imported_users
+      ON CONFLICT (username) DO UPDATE
+      SET password_hash = EXCLUDED.password_hash, permissions = EXCLUDED.permissions, display_name = EXCLUDED.display_name;
+    DROP TABLE imported_users;
+  END IF;
 
   FOREACH tbl IN ARRAY site_data_tables() LOOP
     CONTINUE WHEN jsonb_typeof(tables -> tbl) IS DISTINCT FROM 'array';
@@ -521,6 +547,13 @@ BEGIN
       tbl, cols, cols, tbl
     ) USING tables -> tbl;
   END LOOP;
+
+  IF keep_links THEN
+    INSERT INTO navigation_links (menu, position, page_slug, service)
+      SELECT menu, row_number() OVER (PARTITION BY menu ORDER BY position) - 1, page_slug, service
+      FROM kept_links k WHERE k.page_slug IS NULL OR EXISTS (SELECT FROM pages p WHERE p.slug = k.page_slug);
+    DROP TABLE kept_links;
+  END IF;
 
   INSERT INTO site_config DEFAULT VALUES ON CONFLICT DO NOTHING;
 

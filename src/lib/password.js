@@ -22,6 +22,15 @@ export async function hashPassword(password) {
   return ['scrypt', N, r, p, salt.toString('base64'), key.toString('base64')].join('$');
 }
 
+/** 是不是 hashPassword 產生的格式（scrypt$N$r$p$salt$key），而且參數在 verifyPassword 的記憶體上限以內；匯入帳號時檢查 */
+export function isPasswordHash(hash) {
+  const match = typeof hash === 'string' && /^scrypt\$(\d+)\$(\d+)\$(\d+)\$[A-Za-z0-9+/]+={0,2}\$[A-Za-z0-9+/]+={0,2}$/.exec(hash);
+  if (!match) return false;
+  const [N, r, p] = match.slice(1).map(Number);
+  // scrypt 約用 128·N·r 位元組，留一半的餘裕
+  return N > 1 && (N & (N - 1)) === 0 && r >= 1 && p >= 1 && p <= 16 && 128 * N * r <= SCRYPT.maxmem / 2;
+}
+
 export async function verifyPassword(password, stored) {
   const [, N, r, p, salt, expected] = stored.split('$');
   const expectedKey = Buffer.from(expected, 'base64');

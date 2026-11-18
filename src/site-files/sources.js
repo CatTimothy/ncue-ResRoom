@@ -2,7 +2,7 @@
 import { open, readdir, readFile, stat } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
-import { readZipIndex, siteFilePaths } from '../../web/src/zipIndex.js';
+import { readZipEntry, readZipIndex, siteFilePaths } from '../../web/src/zipIndex.js';
 import { fail } from '../lib/errors.js';
 
 function checked(names) {
@@ -44,14 +44,11 @@ export async function zipSource(file) {
     return {
       paths: [...paths.keys()],
       async read(path) {
-        const entry = byName.get(paths.get(path));
-        const header = await readAt(entry.offset, 30);
-        if (header.readUInt32LE(0) !== 0x04034b50) fail('ZIP 檔已損毀');
-        const start = entry.offset + 30 + header.readUInt16LE(26) + header.readUInt16LE(28);
-        const data = await readAt(start, entry.compressedSize);
-        if (entry.method === 0) return data;
-        if (entry.method === 8) return inflateRawSync(data);
-        return fail(`「${path}」使用不支援的壓縮方式，請用一般的 ZIP 壓縮`);
+        try {
+          return Buffer.from(await readZipEntry(byName.get(paths.get(path)), readAt, inflateRawSync));
+        } catch (error) {
+          return fail(error.message);
+        }
       },
       close: () => handle.close(),
     };

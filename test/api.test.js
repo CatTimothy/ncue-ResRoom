@@ -1878,6 +1878,149 @@ test('the seed folder can be zipped and imported as site data', async () => {
   }
 });
 
+test('site data export parts: accounts with password hashes need MANAGE_USERS and replace the accounts', async () => {
+  const source = await start();
+  const target = await start();
+  try {
+    const sourceAuth = (await login(USER.username, USER.password, source.base)).headers;
+    const targetAuth = (await login(USER.username, USER.password, target.base)).headers;
+    await source.db.prepare("INSERT INTO daily_visits (day, visitors) VALUES ('2026-01-01', 5)").run();
+    await target.db.prepare("INSERT INTO daily_visits (day, visitors) VALUES ('2026-02-02', 7)").run();
+    await saveUser(source.db, 'editor.one', PASSWORD);
+    await source.db.prepare("UPDATE users SET permissions = '{MANAGE_PAGES}', display_name = '編輯一號' WHERE username = 'editor.one'").run();
+    await saveUser(target.db, 'only.target', PASSWORD);
+    const targetOnly = (await login('only.target', PASSWORD, target.base)).headers;
+
+    // 預設：帳號以外的所有項目
+    const plain = unzip(Buffer.from(await (await fetch(`${source.base}/site-data`, { headers: sourceAuth })).arrayBuffer()));
+    assert.deepEqual(JSON.parse(plain.get('site-data.json').toString('utf8')).parts,
+      ['pages', 'announcements', 'albums', 'documents', 'config', 'extensions', 'visits']);
+    assert.ok(plain.has('visits.json'));
+    assert.ok(!plain.has('users.json'));
+    assert.equal((await fetch(`${source.base}/site-data?parts=pages,nope`, { headers: sourceAuth })).status, 400);
+    assert.equal((await fetch(`${source.base}/site-data?parts=`, { headers: sourceAuth })).status, 400);
+
+    const res = await fetch(`${source.base}/site-data?parts=users`, { headers: sourceAuth });
+    assert.equal(res.status, 200);
+    const archive = Buffer.from(await res.arrayBuffer());
+    const files = unzip(archive);
+    assert.deepEqual([...files.keys()].sort(), ['site-data.json', 'users.json']);
+    const users = JSON.parse(files.get('users.json').toString('utf8'));
+    assert.deepEqual(users.map(({ username, displayName, permissions }) => ({ username, displayName, permissions })), [
+      { username: USER.username, displayName: '', permissions: (await source.db.prepare('SELECT permissions FROM users WHERE username = $1').get(USER.username)).permissions },
+      { username: 'editor.one', displayName: '編輯一號', permissions: ['MANAGE_PAGES'] },
+    ]);
+    assert.match(users[1].passwordHash, /^scrypt\$/);
+
+    // 沒有帳號管理權限：不能輸出帳號，也不能匯入有帳號的資料
+    const noUsers = await loginWith('no.users', ['MANAGE_ANNOUNCEMENTS', 'MANAGE_ALBUMS', 'MANAGE_DOCUMENTS', 'MANAGE_PAGES', 'MANAGE_SITE_CONFIG']);
+    assert.equal((await fetch(`${app.base}/site-data?parts=pages,users`, { headers: noUsers })).status, 403);
+    assert.equal((await fetch(`${app.base}/site-data`, { headers: noUsers })).status, 200);
+    const denied = await fetch(`${app.base}/site-data`, { method: 'POST', headers: noUsers, body: archive });
+    assert.equal(denied.status, 400);
+    assert.match(await denied.text(), /帳號管理的權限/);
+
+    const pageCount = async () => (await target.db.prepare('SELECT count(*)::int AS n FROM pages').get()).n;
+    await siteClient(target, targetAuth).gql(SAVE_PAGE, { slug: 'keep', title: '保留', content: 'x', format: 'MARKDOWN' });
+    const imported = await fetch(`${target.base}/site-data`, { method: 'POST', headers: targetAuth, body: archive });
+    assert.equal(imported.status, 200);
+    assert.deepEqual(await imported.json(), { users: 2 });
+    // 只取代帳號：頁面與訪問人數維持原狀
+    assert.equal(await pageCount(), 1);
+    assert.deepEqual((await target.db.prepare('SELECT visitors FROM daily_visits').all()).map((row) => row.visitors), [7]);
+    // 帳號整份取代：只在目標網站的帳號被刪除（登入也失效），來源的帳號用原本的密碼登入
+    assert.deepEqual((await target.db.prepare('SELECT username, display_name FROM users ORDER BY username').all()),
+      [{ username: USER.username, displayName: '' }, { username: 'editor.one', displayName: '編輯一號' }]);
+    assert.equal((await siteClient(target, targetOnly).gql('{ me { username } }')).data.me, null);
+    const editor = (await login('editor.one', PASSWORD, target.base)).headers;
+    assert.deepEqual((await siteClient(target, editor).gql('{ me { permissions } }')).data.me.permissions, ['MANAGE_PAGES']);
+    // 密碼雜湊不同的帳號（admin 在兩個網站各自建立）要重新登入
+    assert.equal((await siteClient(target, targetAuth).gql('{ me { username } }')).data.me, null);
+
+    // 格式不正確的帳號資料：整份不匯入
+    const bad = async (accounts) => {
+      const zip = await zipBuffer([{ name: 'site-data.json', data: Buffer.from('{"parts":["users"]}') }, { name: 'users.json', data: Buffer.from(JSON.stringify(accounts)) }]);
+      const auth = (await login(USER.username, USER.password, target.base)).headers;
+      const reply = await fetch(`${target.base}/site-data`, { method: 'POST', headers: auth, body: zip });
+      assert.equal(reply.status, 400);
+      return reply.text();
+    };
+    assert.match(await bad([{ ...users[0], passwordHash: 'plain-text' }]), /密碼雜湊/);
+    assert.match(await bad([{ ...users[1] }]), /至少要有一個有帳號管理權限/);
+    assert.match(await bad([users[0], users[0]]), /重複/);
+    assert.equal((await target.db.prepare('SELECT count(*)::int AS n FROM users').get()).n, 2);
+  } finally {
+    await source.stop();
+    await target.stop();
+  }
+});
+
+test('site data import replaces only the chosen parts', async () => {
+  const source = await start();
+  const target = await start();
+  try {
+    const sourceAuth = (await login(USER.username, USER.password, source.base)).headers;
+    const targetAuth = (await login(USER.username, USER.password, target.base)).headers;
+    const from = siteClient(source, sourceAuth);
+    const to = siteClient(target, targetAuth);
+    const UPLOAD_IMAGE = 'mutation ($file: File!) { uploadContentImage(file: $file) { url } }';
+    const titles = async (query, field) => (await to.gql(query)).data[field].map((item) => item.title ?? item.name ?? item.slug).sort();
+
+    await from.gql(SAVE_PAGE, { slug: 'new-page', title: '新頁面', content: 'x', format: 'MARKDOWN' });
+    const { url: newImage } = (await from.upload(UPLOAD_IMAGE, {}, PNG, 'new.png')).data.uploadContentImage;
+    await from.gql(SAVE_ANNOUNCEMENT, { title: '新公告', content: `![圖](${newImage})` });
+    const doc = (await from.upload(UPLOAD_DOCUMENT, { title: '來源文件' }, 'doc', 'a.pdf')).data.uploadDocument;
+    await from.gql(SAVE_PAGE, { slug: 'links', title: '連結', content: `[表單](${doc.url})`, format: 'MARKDOWN' });
+
+    // 目標網站原本的內容：頁面在選單上、公告用了內文圖片、有一本相簿和一份文件
+    await to.gql(SAVE_PAGE, { slug: 'old-page', title: '舊頁面', content: 'x', format: 'MARKDOWN' });
+    const { url: oldImage } = (await to.upload(UPLOAD_IMAGE, {}, PNG, 'old.png')).data.uploadContentImage;
+    await to.gql(SAVE_ANNOUNCEMENT, { title: '舊公告', content: `![圖](${oldImage})` });
+    const album = (await to.gql(SAVE_ALBUM, { name: '舊相簿', eventDate: '2021-10-01' })).data.saveAlbum;
+    await to.upload(UPLOAD_PHOTO, { alt: '合照', albumId: album.id }, PNG, 'a.png');
+    await to.upload(UPLOAD_DOCUMENT, { title: '舊文件' }, 'old', 'old.pdf');
+    await to.gql('mutation { saveNavigation(input: { utility: [{ service: HOME }], main: [{ page: "old-page" }, { service: PHOTOS }] }) { main { page { slug } } } }');
+    const uploads = () => readdirSync(join(target.dataDir, 'uploads')).length;
+    const before = uploads();
+
+    // 只取代頁面：沒有輸出文件，內文連到文件的網址維持原樣
+    const pagesOnly = Buffer.from(await (await fetch(`${source.base}/site-data?parts=pages`, { headers: sourceAuth })).arrayBuffer());
+    const pageFiles = unzip(pagesOnly);
+    assert.ok(![...pageFiles.keys()].some((name) => /^(announcements|documents|albums)\/|^site-config\.json$|^visits\.json$/.test(name)));
+    assert.ok(pageFiles.get('pages/links.md').toString('utf8').includes(doc.url));
+    const res = await fetch(`${target.base}/site-data`, { method: 'POST', headers: targetAuth, body: pagesOnly });
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { pages: 2 });
+    assert.deepEqual(await titles('{ pages { title } }', 'pages'), ['新頁面', '連結']);
+    assert.deepEqual(await titles('{ announcements { title } }', 'announcements'), ['舊公告']);
+    assert.deepEqual(await titles('{ albums { name } }', 'albums'), ['舊相簿']);
+    assert.deepEqual(await titles('{ documents { title } }', 'documents'), ['舊文件']);
+    // 頁首選單保留，但拿掉不存在的頁面；公告仍在用的內文圖片與其他檔案都還在
+    assert.deepEqual(slugsOf((await to.gql(NAVIGATION)).data.navigation.main), ['PHOTOS']);
+    assert.equal((await fetch(target.base + oldImage)).status, 200);
+    assert.equal(uploads(), before);
+
+    // 只取代公告：舊公告的內文圖片沒人用了，跟著刪除；新公告的圖片匯入
+    const announcementsOnly = Buffer.from(await (await fetch(`${source.base}/site-data?parts=announcements`, { headers: sourceAuth })).arrayBuffer());
+    assert.equal((await fetch(`${target.base}/site-data`, { method: 'POST', headers: targetAuth, body: announcementsOnly })).status, 200);
+    assert.deepEqual(await titles('{ announcements { title } }', 'announcements'), ['新公告']);
+    assert.equal((await fetch(target.base + oldImage)).status, 404);
+    assert.equal(uploads(), before);
+    assert.deepEqual(await titles('{ albums { name } }', 'albums'), ['舊相簿']);
+
+    // 只取代相簿與文件：沒有相簿、文件的來源會清空目標網站的，檔案也刪除
+    const albumsAndDocs = Buffer.from(await (await fetch(`${source.base}/site-data?parts=albums,documents`, { headers: sourceAuth })).arrayBuffer());
+    assert.equal((await fetch(`${target.base}/site-data`, { method: 'POST', headers: targetAuth, body: albumsAndDocs })).status, 200);
+    assert.deepEqual(await titles('{ albums { name } }', 'albums'), []);
+    assert.deepEqual(await titles('{ documents { title } }', 'documents'), ['來源文件']);
+    assert.deepEqual(await titles('{ announcements { title } }', 'announcements'), ['新公告']);
+    assert.equal(uploads(), before - 1); // 少了相簿照片，舊文件換成來源文件
+  } finally {
+    await source.stop();
+    await target.stop();
+  }
+});
+
 test('site data needs every content permission and rejects other files', async () => {
   assert.equal((await fetch(`${app.base}/site-data`)).status, 401);
   const partial = await loginWith('partial.editor', ['MANAGE_PAGES', 'MANAGE_SITE_CONFIG']);

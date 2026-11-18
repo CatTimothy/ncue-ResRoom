@@ -105,15 +105,18 @@ export function createStorage({ db, dataDir }) {
     });
   }
 
-  /** 清除沒有內容引用（見 schema.sql 的 image_references）的圖片；留 1 天緩衝，避免刪到還在編輯中的內容所用的圖片 */
-  async function sweepContentImages() {
+  /**
+   * 清除沒有內容引用（見 schema.sql 的 image_references）的內文圖片。沒有指定 storedNames 時檢查所有超過 1 天的：
+   * 留 1 天緩衝，避免刪到還在編輯中的內容所用的圖片；匯入網站資料後則指定匯入前的圖片，立刻刪除
+   */
+  async function removeUnusedImages(storedNames = null) {
     const rows = await db.prepare(`
       DELETE FROM photos p
       WHERE p.album_id IS NULL
-        AND p.created_at < now() - interval '1 day'
+        AND ($1::text[] IS NULL AND p.created_at < now() - interval '1 day' OR p.stored_name = ANY($1::text[]))
         AND NOT EXISTS (SELECT 1 FROM image_references r WHERE strpos(r.text, split_part(p.stored_name, '.', 1)) > 0)
       RETURNING p.stored_name
-    `).all();
+    `).all(storedNames);
     await removeFiles(rows.map((row) => row.storedName));
   }
 
@@ -125,10 +128,11 @@ export function createStorage({ db, dataDir }) {
     save,
     saveImage,
     removeFiles,
+    removeUnusedImages,
 
     /** 公告與頁面內文、網站設定用的圖片。順便清除不再使用的舊圖片，不必在每次儲存內容時都檢查 */
     async saveContentImage(file) {
-      await sweepContentImages().catch((error) => console.error(error));
+      await removeUnusedImages().catch((error) => console.error(error));
       return saveImage(file, async (storedName, filename) => {
         const name = parse(filename).name;
         await db.prepare('INSERT INTO photos (stored_name, alt, filename) VALUES ($1, $2, $3)').run(storedName, name, filename);

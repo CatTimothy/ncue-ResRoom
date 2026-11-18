@@ -13,6 +13,9 @@ export const ALL_PERMISSIONS = [
   ...CORE_PERMISSIONS,
 ];
 
+/** 只保留存在的權限，去除重複並依固定順序排列 */
+export const normalizePermissions = (permissions) => ALL_PERMISSIONS.filter((permission) => permissions.includes(permission));
+
 /** 可以上傳內文圖片（uploadContentImage）的權限 */
 export const CONTENT_IMAGE_PERMISSIONS = ['MANAGE_ANNOUNCEMENTS', 'MANAGE_PAGES', 'MANAGE_SITE_CONFIG'];
 

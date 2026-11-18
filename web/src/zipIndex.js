@@ -85,8 +85,21 @@ export async function readZipIndex(size, readAt) {
   return entries;
 }
 
+/**
+ * 讀出一個檔案的內容。inflate(bytes) 解開 deflate 壓縮的資料，瀏覽器與伺服器各自提供；
+ * 檔案損毀或用了不支援的壓縮方式時丟出錯誤
+ */
+export async function readZipEntry(entry, readAt, inflate) {
+  const header = view(await readAt(entry.offset, 30));
+  if (header.getUint32(0, true) !== 0x04034b50) throw new Error(NOT_ZIP);
+  const data = await readAt(entry.offset + 30 + header.getUint16(26, true) + header.getUint16(28, true), entry.compressedSize);
+  if (entry.method === 0) return data;
+  if (entry.method === 8) return inflate(data);
+  throw new Error(`「${entry.name}」使用不支援的壓縮方式，請用一般的 ZIP 壓縮`);
+}
+
 // 網站資料（見 src/site-files）第一層會有的檔案與資料夾；整包放在一個資料夾裡壓縮時，去掉那一層
-const SITE_ROOT_ENTRIES = ['site-config.json', 'navigation.json', 'visits.json', 'pages', 'announcements', 'albums', 'documents', 'images', 'branding'];
+const SITE_ROOT_ENTRIES = ['site-data.json', 'site-config.json', 'navigation.json', 'visits.json', 'users.json', 'extensions.json', 'pages', 'announcements', 'albums', 'documents', 'images', 'branding'];
 const IGNORED = /(^|\/)(__MACOSX\/|\.DS_Store$|Thumbs\.db$|desktop\.ini$)/i;
 
 /** 檔名清單整理成網站資料裡的路徑：忽略系統產生的檔案，去掉共同的最外層資料夾；回傳 Map(路徑 → 原本的名稱) */

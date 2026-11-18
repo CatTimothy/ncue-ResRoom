@@ -12,7 +12,7 @@ npm run create-user -- admin       # 忘記密碼時重設，或另外建立有�
 npm test                           # 需要 TEST_DATABASE_URL，帳號要有建立資料庫的權限
 ```
 
-上傳檔案在 `DATA_DIR`（預設 `./data`），其他資料在 PostgreSQL，兩者都要備份。也可以在網站設定頁輸出整個網站的資料（見「網站資料的輸出與匯入」），但帳號不包含在內。啟動時會檢查 `DATA_DIR` 底下的 `uploads`、`display` 能否寫入，沒有權限就直接結束並說明原因。
+上傳檔案在 `DATA_DIR`（預設 `./data`），其他資料在 PostgreSQL，兩者都要備份。也可以在網站設定頁輸出整個網站的資料（見「網站資料的輸出與匯入」），有帳號管理權限時可以勾選一併輸出帳號（密碼雜湊）。啟動時會檢查 `DATA_DIR` 底下的 `uploads`、`display` 能否寫入，沒有權限就直接結束並說明原因。
 
 ## 前端
 
@@ -59,14 +59,24 @@ API 不在 `http://localhost:4000` 時，啟動前請設定 `API_URL`。
 
 ### 網站資料的輸出與匯入
 
-網站設定頁最下方的「網站資料」可以把整個網站輸出成一個 ZIP 檔，或匯入這樣的檔案，用來備份、直接修改後再匯入，或搬到另一個網站。需要帳號管理以外的所有權限（`src/lib/permissions.js` 的 `SITE_DATA_PERMISSIONS`），因為輸出包含未發布的內容，匯入會取代所有內容。也可以直接呼叫：`GET /site-data` 下載，`POST /site-data`（請求內容就是 ZIP 檔本身）匯入，都要帶登入的 cookie。
+網站設定頁最下方的「網站資料」可以把網站輸出成一個 ZIP 檔，或匯入這樣的檔案，用來備份、直接修改後再匯入，或搬到另一個網站。需要帳號管理以外的所有權限（`src/lib/permissions.js` 的 `SITE_DATA_PERMISSIONS`），因為輸出包含未發布的內容，匯入會取代內容。也可以直接呼叫：`GET /site-data` 下載，`POST /site-data`（請求內容就是 ZIP 檔本身）匯入，都要帶登入的 cookie。
+
+按「輸出網站資料」會開啟視窗（`web/src/components/ExportSiteDataDialog.vue`），勾選要輸出的項目（`web/src/siteDataParts.js`，直接呼叫時寫成 `GET /site-data?parts=pages,announcements`，沒寫時是帳號以外的所有項目）：頁面（`pages`）、公告（`announcements`）、相簿與照片（`albums`）、文件（`documents`）、網站設定與頁首選單（`config`）、擴充功能的啟用狀態（`extensions`）、訪問統計（`visits`）、帳號與密碼（`users`）。
+
+- 匯入時只取代資料裡有的項目，其他的維持原狀。包含哪些項目寫在 `site-data.json`（`{ "parts": ["pages", ...] }`）；沒有這個檔案時（`seed/`、舊版輸出的資料）視為所有內容，訪問統計與帳號則看有沒有 `visits.json`、`users.json`。
+- 內文圖片跟著用到它的頁面、公告與網站設定一起輸出。匯入後，原本的內文圖片沒有任何內容在用的會刪除。
+- 沒有勾選文件時，內文連到文件的網址維持原樣（`/files/...`），只有匯入回同一個網站時連得到。只取代文件而沒有取代內文時，內文裡連到舊文件的連結會失效。
+- 只取代頁面時，頁首選單保留，但拿掉已經不存在的頁面；取代網站設定與頁首選單時，選單裡不存在的頁面會被略過。
+- 帳號與密碼（預設不勾選，要有 `MANAGE_USERS`）是 `users.json`：每個帳號的帳號名稱、顯示名稱、權限與資料庫裡的密碼雜湊（`passwordHash`，不是密碼本身），匯入後用原本的密碼登入。雜湊仍可能被拿去離線猜密碼，這份檔案要妥善保管。
 
 ZIP 裡的資料夾結構和專案的 `seed/` 一樣（程式在 `src/site-files/`），所以把 `seed/` 壓縮成 ZIP 也能直接匯入；整包放在一個資料夾裡壓縮也可以，匯入時會去掉最外層：
 
 ```text
+site-data.json              包含的項目 { "parts": ["pages", "announcements", ...] }
 site-config.json            網站設定，欄位名稱同 GraphQL；"images": { "logoUrl": "logo.webp" } 指向 branding/ 裡的圖片
 navigation.json             頁首選單 { "utility": [{ "service": "HOME" }, { "page": "map" }], "main": [...] }
 visits.json                 每日訪問人數
+users.json                  帳號 [{ "username", "displayName", "permissions", "passwordHash" }]
 extensions.json             擴充功能的啟用狀態 { "PHOTOS": false }；沒有列出的視為啟用
 pages/<slug>.md 或 .html     頁面；開頭的 front matter 寫 title、path（/about 在第一層，沒寫或 /pages/about 在 /pages 底下）、createdAt、updatedBy
 announcements/<名稱>.md      公告；front matter 寫 title、publishedAt、unit、deadline、contactPerson、extension 等
@@ -86,11 +96,12 @@ title: 資源教室簡介
 內文……
 ```
 
-- 帳號、密碼與登入狀態不包含在內。頁面的 `updatedBy` 是最後編輯的帳號，匯入的網站沒有同名的帳號時不會記錄。
-- 匯入時先把圖片與文件寫進上傳資料夾，再用 `schema.sql` 的 `import_site()` 一次取代資料庫裡的資料；任何一步失敗，網站都維持原狀。成功後，原本的照片與文件檔案會被刪除。公告與相簿寫了 `id` 時沿用，網址不會改變。
-- 瀏覽器會先讀出 ZIP 的檔案清單，顯示各類內容的數量，請管理員確認後才上傳（`web/src/siteData.js`、`web/src/zipIndex.js`）。上傳的 ZIP 會先存成暫存檔，所以要有足夠的磁碟空間；反向代理也要放寬請求大小與逾時限制。
+- 登入狀態不包含在內。頁面的 `updatedBy` 是最後編輯的帳號，匯入後沒有同名的帳號時不會記錄。
+- 匯入有 `users.json` 的資料要有 `MANAGE_USERS`，會整份取代帳號：不在檔案裡的帳號刪除，其餘的更新密碼雜湊、權限與顯示名稱；密碼雜湊不同的帳號（包括匯入的人自己）會登出所有裝置。檔案裡至少要有一個有 `MANAGE_USERS` 的帳號，密碼雜湊要是 `src/lib/password.js` 的 scrypt 格式，否則整份不匯入。權限只保留這個網站有的。
+- 匯入時先把圖片與文件寫進上傳資料夾，再用 `schema.sql` 的 `import_site()` 一次取代資料庫裡的資料；任何一步失敗，網站都維持原狀。成功後，被取代的相簿照片與文件檔案會被刪除。公告與相簿寫了 `id` 時沿用，網址不會改變。
+- 瀏覽器會先讀出 ZIP 的檔案清單與 `site-data.json`，顯示會取代哪些項目與各類內容的數量，請管理員確認後才上傳（`web/src/siteData.js`、`web/src/zipIndex.js`）。上傳的 ZIP 會先存成暫存檔，所以要有足夠的磁碟空間；反向代理也要放寬請求大小與逾時限制。
 - `npm run seed-content` 讀的也是這個格式，但只會補上沒有的內容，不會取代。
-- 新增資料表或欄位時，輸出在 `src/site-files/export.js`、匯入在 `src/site-files/import.js`、讀取在 `src/site-files/read.js`；資料表也要加在 `schema.sql` 的 `site_data_tables()`。
+- 新增資料表或欄位時，輸出在 `src/site-files/export.js`（資料表屬於哪個項目寫在 `PART_TABLES`）、匯入在 `src/site-files/import.js`、讀取在 `src/site-files/read.js`；資料表也要加在 `schema.sql` 的 `site_data_tables()`。新增項目時加在 `web/src/siteDataParts.js`。
 
 ### 靜態網站
 

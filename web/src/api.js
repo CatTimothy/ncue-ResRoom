@@ -310,8 +310,8 @@ export const deleteDocuments = (ids) => mutate(
 
 // 網站資料
 /**
- * 上傳網站資料檔案，取代所有內容。用 XMLHttpRequest 才能回報上傳進度（onProgress 收到 0～1）；
- * 回傳各類內容匯入的數量 { pages, announcements, albums, photos, documents }
+ * 上傳網站資料檔案，取代檔案裡有的項目。用 XMLHttpRequest 才能回報上傳進度（onProgress 收到 0～1）；
+ * 回傳匯入的數量，只列出有包含的項目：{ pages, announcements, albums, photos, documents, users }
  */
 export async function importSiteData(file, onProgress = () => {}) {
   const request = new XMLHttpRequest();
@@ -328,7 +328,10 @@ export async function importSiteData(file, onProgress = () => {}) {
     throw new Error(request.getResponseHeader('Content-Type')?.startsWith('text/plain') ? request.responseText : `伺服器發生錯誤（${request.status}），請稍後再試一次。`);
   }
   publish('網站資料已匯入');
-  return JSON.parse(request.responseText);
+  const counts = JSON.parse(request.responseText);
+  // 帳號也被取代時，自己的權限可能改變，密碼不同時也已經登出
+  if (counts.users !== undefined) await loadCurrentUser();
+  return counts;
 }
 
 // 登入

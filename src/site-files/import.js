@@ -1,10 +1,13 @@
-// 匯入網站資料，整份取代目前的內容（帳號除外）。先把圖片與文件寫進上傳資料夾、組好所有資料列，
-// 最後用 schema.sql 的 import_site() 一次寫入；任何一步失敗都會刪掉這次寫入的檔案，資料庫維持原狀
+// 匯入網站資料：資料裡有的項目（site-data.json，見 web/src/siteDataParts.js）整份取代，其他的維持原狀。
+// 先把圖片與文件寫進上傳資料夾、組好所有資料列，最後用 schema.sql 的 import_site() 一次寫入；
+// 任何一步失敗都會刪掉這次寫入的檔案，資料庫維持原狀
 import { basename, extname } from 'node:path';
 import { snakeizeKeys } from '../db/index.js';
 import { EXTENSIONS } from '../extensions/index.js';
 import { NAV_SERVICES } from '../graphql/navigation.js';
 import { fail } from '../lib/errors.js';
+import { isPasswordHash } from '../lib/password.js';
+import { normalizePermissions } from '../lib/permissions.js';
 import { PLACEHOLDER } from './format.js';
 import { readSite } from './read.js';
 
@@ -29,18 +32,49 @@ async function replacePlaceholders(text, resolve) {
   return text.replace(PLACEHOLDER, () => values[index++]);
 }
 
-/** 回傳匯入的數量 { pages, announcements, albums, photos, documents } */
-export async function importSite({ db, storage, source }) {
+/** users.json 的帳號轉成資料列；權限只保留這個網站有的 */
+function userRows(users) {
+  if (!Array.isArray(users)) fail('「users.json」的格式不正確，應該是帳號的清單');
+  const seen = new Set();
+  const rows = users.map((user, index) => {
+    const label = `users.json 的第 ${index + 1} 個帳號`;
+    if (!user || typeof user !== 'object' || typeof user.username !== 'string') fail(`${label}沒有帳號名稱`);
+    const { username } = user;
+    if (seen.has(username)) fail(`users.json 裡的帳號「${username}」重複`);
+    seen.add(username);
+    if (!isPasswordHash(user.passwordHash)) fail(`帳號「${username}」的密碼雜湊（passwordHash）格式不正確`);
+    return {
+      username,
+      password_hash: user.passwordHash,
+      permissions: normalizePermissions(Array.isArray(user.permissions) ? user.permissions : []),
+      display_name: typeof user.displayName === 'string' ? user.displayName : '',
+    };
+  });
+  // 至少要有一個帳號能管理帳號，否則匯入後沒有人能再新增帳號或更改權限
+  if (!rows.some((row) => row.permissions.includes('MANAGE_USERS'))) fail('users.json 裡至少要有一個有帳號管理權限的帳號');
+  return rows;
+}
+
+/**
+ * 回傳匯入的數量，只列出有包含的項目：{ pages, announcements, albums, photos, documents, users }。
+ * canManageUsers：匯入的人有沒有帳號管理權限；沒有的話不能匯入包含帳號的資料
+ */
+export async function importSite({ db, storage, source, canManageUsers = false }) {
   const site = await readSite(source);
+  const has = (part) => site.parts.includes(part);
+  if (!site.parts.length) fail('這份網站資料沒有包含任何項目');
+  if (has('users') && !canManageUsers) fail('這份網站資料包含帳號（users.json），匯入需要帳號管理的權限');
+  const users = has('users') ? userRows(site.users) : null;
   const written = [];
   const photos = [];
 
+  // 照片的 id 由資料庫產生：沒有取代的相簿與內文圖片還留著，不能和它們重複
   async function saveImage(path, albumId, alt) {
     if (!site.has(path)) fail(`找不到圖片「${path}」`);
     const file = new File([await site.read(path)], basename(path));
     return storage.saveImage(file, async (storedName, filename) => {
       written.push(storedName);
-      const row = { id: photos.length + 1, stored_name: storedName, alt, album_id: albumId, filename };
+      const row = { stored_name: storedName, alt, album_id: albumId, filename };
       photos.push(row);
       return row;
     });
@@ -57,17 +91,21 @@ export async function importSite({ db, storage, source }) {
   }
 
   try {
-    const documents = [];
+    const tables = {};
+
     const documentUrls = new Map();
-    for (const [index, doc] of site.documents.entries()) {
-      const bytes = await site.read(doc.path);
-      const storedName = await storage.save(bytes, extname(doc.filename).toLowerCase(), async (name) => name);
-      written.push(storedName);
-      documents.push({
-        id: index + 1, stored_name: storedName, title: doc.title, category: doc.category, filename: doc.filename, size: bytes.length,
-        ...(doc.createdAt && { created_at: doc.createdAt }),
-      });
-      documentUrls.set(doc.file, storage.urlOf({ storedName }));
+    if (has('documents')) {
+      tables.documents = [];
+      for (const [index, doc] of site.documents.entries()) {
+        const bytes = await site.read(doc.path);
+        const storedName = await storage.save(bytes, extname(doc.filename).toLowerCase(), async (name) => name);
+        written.push(storedName);
+        tables.documents.push({
+          id: index + 1, stored_name: storedName, title: doc.title, category: doc.category, filename: doc.filename, size: bytes.length,
+          ...(doc.createdAt && { created_at: doc.createdAt }),
+        });
+        documentUrls.set(doc.file, storage.urlOf({ storedName }));
+      }
     }
 
     const resolve = async (kind, path) => {
@@ -75,61 +113,83 @@ export async function importSite({ db, storage, source }) {
       return documentUrls.get(path) ?? fail(`內容引用的文件「documents/${path}」不存在`);
     };
 
-    // 最後編輯的帳號：帳號不在匯出的資料裡，這個網站沒有同名的帳號時就不記錄
-    const usernames = new Set((await db.prepare('SELECT username FROM users').all()).map((user) => user.username));
-    const pages = [];
-    for (const page of site.pages) {
-      pages.push({
-        slug: page.slug, root: page.root, title: page.title, format: page.format, source: await replacePlaceholders(page.source, resolve),
-        ...(page.createdAt && { created_at: page.createdAt }),
-        ...(page.updatedAt && { updated_at: page.updatedAt }),
-        ...(usernames.has(page.updatedBy) && { updated_by: page.updatedBy }),
-      });
+    if (has('pages')) {
+      // 最後編輯的帳號：匯入後的帳號（有包含帳號時是資料裡的帳號）沒有同名的就不記錄
+      const usernames = new Set(users?.map((user) => user.username)
+        ?? (await db.prepare('SELECT username FROM users').all()).map((user) => user.username));
+      tables.pages = [];
+      for (const page of site.pages) {
+        tables.pages.push({
+          slug: page.slug, root: page.root, title: page.title, format: page.format, source: await replacePlaceholders(page.source, resolve),
+          ...(page.createdAt && { created_at: page.createdAt }),
+          ...(page.updatedAt && { updated_at: page.updatedAt }),
+          ...(usernames.has(page.updatedBy) && { updated_by: page.updatedBy }),
+        });
+      }
     }
 
-    assignIds(site.announcements);
-    const announcements = [];
-    for (const { content, ...item } of site.announcements) {
-      announcements.push({ ...snakeizeKeys(item), content: await replacePlaceholders(content, resolve) });
+    if (has('announcements')) {
+      assignIds(site.announcements);
+      tables.announcements = [];
+      for (const { content, ...item } of site.announcements) {
+        tables.announcements.push({ ...snakeizeKeys(item), content: await replacePlaceholders(content, resolve) });
+      }
     }
 
-    assignIds(site.albums);
-    const albums = [];
-    for (const { photos: albumPhotos, ...album } of site.albums) {
-      albums.push(snakeizeKeys(album));
-      for (const photo of albumPhotos) await saveImage(photo.path, album.id, photo.alt);
+    if (has('albums')) {
+      assignIds(site.albums);
+      tables.albums = [];
+      for (const { photos: albumPhotos, ...album } of site.albums) {
+        tables.albums.push(snakeizeKeys(album));
+        for (const photo of albumPhotos) await saveImage(photo.path, album.id, photo.alt);
+      }
     }
 
-    const { images = {}, ...settings } = site.config ?? {};
-    const config = { ...snakeizeKeys(settings), id: true };
-    for (const [field, name] of Object.entries(images)) {
-      Object.assign(config, snakeizeKeys({ [field]: await contentImage(`branding/${name}`) }));
+    // 只取代頁面時，頁首選單由 import_site() 保留
+    if (has('config')) {
+      const { images = {}, ...settings } = site.config ?? {};
+      const config = { ...snakeizeKeys(settings), id: true };
+      for (const [field, name] of Object.entries(images)) {
+        Object.assign(config, snakeizeKeys({ [field]: await contentImage(`branding/${name}`) }));
+      }
+      tables.site_config = [config];
+
+      // 選單連到的頁面：有取代頁面時是資料裡的頁面，否則是網站上現有的
+      const slugs = new Set(tables.pages?.map((page) => page.slug)
+        ?? (await db.prepare('SELECT slug FROM pages').all()).map((row) => row.slug));
+      const navigation = site.navigation ?? DEFAULT_NAVIGATION;
+      tables.navigation_links = Object.entries({ UTILITY: navigation.utility, MAIN: navigation.main }).flatMap(([menu, items]) => (items ?? [])
+        .filter(({ page, service }) => (page ? slugs.has(page) : NAV_SERVICES.includes(service)))
+        .map(({ page = null, service = null }, position) => ({ menu, position, page_slug: page, service: page ? null : service })));
     }
 
-    const slugs = new Set(pages.map((page) => page.slug));
-    const navigation = site.navigation ?? DEFAULT_NAVIGATION;
-    const links = Object.entries({ UTILITY: navigation.utility, MAIN: navigation.main }).flatMap(([menu, items]) => (items ?? [])
-      .filter(({ page, service }) => (page ? slugs.has(page) : NAV_SERVICES.includes(service)))
-      .map(({ page = null, service = null }, position) => ({ menu, position, page_slug: page, service: page ? null : service })));
+    if (has('extensions')) {
+      // 只保留這個網站有的擴充功能，值要是 true 或 false
+      const states = site.extensions && typeof site.extensions === 'object' && !Array.isArray(site.extensions) ? site.extensions : {};
+      tables.extensions = EXTENSIONS.filter(({ key }) => typeof states[key] === 'boolean').map(({ key }) => ({ key, enabled: states[key] }));
+    }
+    if (has('visits')) tables.daily_visits = site.visits;
+    if (users) tables.users = users;
+    if (photos.length) tables.photos = photos;
 
-    // 只保留這個網站有的擴充功能，值要是 true 或 false
-    const states = site.extensions && typeof site.extensions === 'object' && !Array.isArray(site.extensions) ? site.extensions : {};
-    const extensions = EXTENSIONS.filter(({ key }) => typeof states[key] === 'boolean').map(({ key }) => ({ key, enabled: states[key] }));
+    // 匯入前的檔案：被取代的相簿照片與文件匯入後刪除；內文圖片只有在取代了會引用圖片的內容時才檢查，沒有內容引用的才刪除
+    const checkImages = has('pages') || has('announcements') || has('config');
+    const previous = await db.prepare(`
+      SELECT stored_name, album_id IS NULL AS content_image FROM photos WHERE CASE WHEN album_id IS NULL THEN $3::boolean ELSE $1::boolean END
+      UNION ALL SELECT stored_name, false FROM documents WHERE $2::boolean
+    `).all(has('albums'), has('documents'), checkImages);
+    await db.prepare('SELECT import_site($1::jsonb)').run(JSON.stringify(tables));
+    await storage.removeFiles(previous.filter((row) => !row.contentImage).map((row) => row.storedName));
+    if (checkImages) {
+      await storage.removeUnusedImages(previous.filter((row) => row.contentImage).map((row) => row.storedName))
+        .catch((error) => console.error(error));
+    }
 
-    const previous = (await db.prepare('SELECT stored_name FROM photos UNION ALL SELECT stored_name FROM documents').all())
-      .map((row) => row.storedName);
-    await db.prepare('SELECT import_site($1::jsonb)').run(JSON.stringify({
-      pages, announcements, albums, photos, documents, site_config: [config], navigation_links: links, daily_visits: site.visits, extensions,
-    }));
-    await storage.removeFiles(previous);
-
-    return {
-      pages: pages.length,
-      announcements: announcements.length,
-      albums: albums.length,
-      photos: photos.filter((photo) => photo.album_id !== null).length,
-      documents: documents.length,
-    };
+    // 匯入的數量，只列出有包含的項目
+    return Object.fromEntries([
+      ...['pages', 'announcements', 'albums', 'documents', 'users'].filter((key) => tables[key]).map((key) => [key, tables[key].length]),
+      ...(has('albums') ? [['photos', photos.filter((photo) => photo.album_id !== null).length]] : []),
+    ]);
   } catch (error) {
     await storage.removeFiles(written);
     throw error;
