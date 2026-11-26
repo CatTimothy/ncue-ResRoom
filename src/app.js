@@ -37,6 +37,7 @@ export async function createApp({ databaseUrl, dataDir, publicDir = null, produc
     if (req.method === 'GET' || req.method === 'HEAD') {
       const file = fileFromPath(pathname);
       if (file) return serveFile(res, file);
+      if (pathname === '/favicon.png' && await serveFile.favicon(res)) return undefined;
       if (await serveSeo(req, res, pathname)) return undefined;
       if (serveStatic && await serveStatic(req, res, pathname)) return undefined;
     }

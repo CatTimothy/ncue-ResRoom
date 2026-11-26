@@ -34,10 +34,10 @@ export function createFileHandler({ db, storage }) {
   }
 
   /** 網頁顯示用的壓縮版。只為了瀏覽順暢才快取，刪除後最多再留 1 小時 */
-  async function serveDisplay(res, id) {
+  async function serveDisplay(res, id, headers = {}) {
     const path = storage.displayPath(id);
     if (!(await stat(path).catch(() => null))) await regenerateDisplay(id);
-    return send(res, path, { 'Content-Type': 'image/webp', 'Cache-Control': 'public, max-age=3600' });
+    return send(res, path, { 'Content-Type': 'image/webp', 'Cache-Control': 'public, max-age=3600', ...headers });
   }
 
   /** 原始檔一律下載，不留在瀏覽器快取佔空間 */
@@ -55,7 +55,21 @@ export function createFileHandler({ db, storage }) {
     });
   }
 
-  return function serveFile(res, { displayId, storedName }) {
+  function serveFile(res, { displayId, storedName }) {
     return displayId ? serveDisplay(res, displayId) : serveOriginal(res, storedName);
+  }
+
+  /**
+   * /favicon.png：網站設定了圖示時回傳設定的圖片，回傳 false 表示沒有設定，改用 web/public 的內建圖示。
+   * 圖示隨時可能在網站設定更換，每次都向伺服器確認
+   */
+  serveFile.favicon = async function serveFavicon(res) {
+    const row = await db.prepare('SELECT favicon_url FROM site_config').get();
+    const file = row?.faviconUrl && fileFromPath(row.faviconUrl);
+    if (!file?.displayId) return false;
+    await serveDisplay(res, file.displayId, { 'Cache-Control': 'no-cache' });
+    return true;
   };
+
+  return serveFile;
 }

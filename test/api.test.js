@@ -2302,3 +2302,34 @@ test('search engines and AI tools get page metadata, structured data, a sitemap,
     rmSync(publicDir, { recursive: true, force: true });
   }
 });
+
+test('/favicon.png returns the icon set in site config, or the built-in one when none is set', async () => {
+  const publicDir = mkdtempSync(join(tmpdir(), 'resroom-public-'));
+  writeFileSync(join(publicDir, 'index.html'), '<html><head></head><body><div id="app"></div></body></html>');
+  writeFileSync(join(publicDir, 'favicon.png'), 'built-in icon');
+  const site = await start({ publicDir });
+  try {
+    const client = siteClient(site, (await login(USER.username, USER.password, site.base)).headers);
+    const favicon = () => fetch(`${site.base}/favicon.png`);
+
+    const builtIn = await favicon();
+    assert.equal(builtIn.headers.get('content-type'), 'image/png');
+    assert.equal(await builtIn.text(), 'built-in icon');
+
+    const { url } = (await client.upload('mutation ($file: File!) { uploadContentImage(file: $file) { url } }', {}, PNG, 'icon.png')).data.uploadContentImage;
+    const config = (await client.gql(`{ siteConfig { ${CONFIG_FIELDS} } }`)).data.siteConfig;
+    await client.gql(SAVE_CONFIG, { input: { ...config, faviconUrl: url } });
+    const custom = await favicon();
+    assert.equal(custom.status, 200);
+    assert.equal(custom.headers.get('content-type'), 'image/webp');
+    assert.equal(custom.headers.get('cache-control'), 'no-cache', 'a changed icon shows up without waiting for the cache');
+    const expected = Buffer.from(await (await fetch(site.base + url)).arrayBuffer());
+    assert.deepEqual(Buffer.from(await custom.arrayBuffer()), expected);
+
+    await client.gql(SAVE_CONFIG, { input: { ...config, faviconUrl: null } });
+    assert.equal(await (await favicon()).text(), 'built-in icon');
+  } finally {
+    await site.stop();
+    rmSync(publicDir, { recursive: true, force: true });
+  }
+});
