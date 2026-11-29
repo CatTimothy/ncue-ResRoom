@@ -1643,13 +1643,22 @@ h2 {
   border-radius: 0.75rem;
 }
 
-/* 文件預覽（web/src/extensions/documents/preview.js）：上方是下載連結，下方的「預覽」可以展開或收起 */
+/* 文件預覽（web/src/extensions/documents/preview.js）：上方是下載連結，下方的「預覽」可以展開或收起。
+   高度與能否切換是文件下載擴充功能的設定，網站寫在 <html> 的屬性上 */
 .article__body .doc-preview {
   --doc-preview-height: min(80vh, 56rem);
   margin: 1.5rem 0;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--line);
   border-radius: 0.75rem;
+}
+
+[data-documents-preview-height='short'] .article__body .doc-preview {
+  --doc-preview-height: min(50vh, 28rem);
+}
+
+[data-documents-preview-height='tall'] .article__body .doc-preview {
+  --doc-preview-height: 90vh;
 }
 
 .article__body .doc-preview summary {
@@ -1665,6 +1674,53 @@ h2 {
   aspect-ratio: auto;
   border-radius: 0.5rem;
   background: var(--background);
+}
+
+/* 訪客不能切換：展開的固定展開，收起的只留下載連結 */
+[data-documents-preview-toggle='false'] .article__body .doc-preview summary,
+[data-documents-preview-toggle='false'] .article__body .doc-preview details:not([open]) {
+  display: none;
+}
+
+/* 擴充功能頁的細項設定（Extensions.vue） */
+.extension-settings {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0;
+  padding: 0.5rem 0.75rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.extension-settings legend {
+  padding-inline: 0.25rem;
+  font-weight: 600;
+}
+
+.extension-settings__item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  align-items: center;
+}
+
+.extension-settings__item span {
+  display: grid;
+  flex: 1 1 12rem;
+}
+
+.extension-settings__item small {
+  color: var(--text-soft);
+}
+
+.extension-settings__item select {
+  min-height: 2.25rem;
+  padding: 0 0.5rem;
+  border: 2px solid var(--text);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
 }
 
 /* 內文的照片用相簿的樣式顯示 */

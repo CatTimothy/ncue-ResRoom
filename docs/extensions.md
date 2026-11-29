@@ -63,6 +63,11 @@ export default {
   order: 40,
   system: false,
   permissions: { MANAGE_EVENT_SIGNUP: '活動報名' },
+  // 選填：細項設定，顯示在「擴充功能」頁
+  settings: {
+    showFull: { label: '額滿的活動也顯示', default: true },
+    order: { label: '排列順序', default: 'date', options: { date: '依日期', title: '依名稱' } },
+  },
 };
 ```
 
@@ -75,6 +80,7 @@ export default {
 | `order` | 數字，由小到大決定首頁區塊、權限清單的順序。系統擴充功能是 10、20、30 |
 | `system` | 隨系統提供的才是 `true`。只有系統擴充功能的權限是輸出、匯入網站資料的必要權限 |
 | `permissions` | `{ 權限: 顯示名稱 }`，會自動加進權限清單（GraphQL 的 `Permission` 列舉、帳號管理的勾選項目）。不需要時寫 `{}` |
+| `settings`（選填） | 細項設定 `{ 名稱: { label, description, default, options } }`。有 `options`（`{ 值: 顯示名稱 }`）時是選單，沒有時是開關。管理員在「擴充功能」頁修改，存在 `extensions` 資料表；網站用 `../../lib/siteConfig.js` 的 `extensionSettings(key)` 讀取，也會寫成 `<html>` 的屬性（例如 `data-documents-preview-height="tall"`），沒有 JavaScript 時的頁面與靜態網站也有，樣式可以直接依設定調整 |
 
 這個檔案伺服器（Node.js）也會讀，所以只能是純資料，不能引用 `.vue` 或 `vue` 等只有網站才有的套件。
 
@@ -230,7 +236,7 @@ meta 的欄位（`description`、`image`、`type`、`published`、`modified`、`
 | API | `Query`、`Mutation` 欄位回傳 `EXTENSION_DISABLED` |
 | 沒有 JavaScript 時的頁面、靜態網站、sitemap、llms.txt | 不包含它的頁面 |
 | 資料 | 保留 |
-| 網站資料的輸出 | `extensions.json` 記錄啟用狀態，匯入時一併還原 |
+| 網站資料的輸出 | `extensions.json` 記錄啟用狀態與細項設定，匯入時一併還原 |
 
 ## 移除擴充功能
 

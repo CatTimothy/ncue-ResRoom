@@ -65,7 +65,7 @@ export function createNoscriptPages({ db, storage }) {
     async get(pathname) {
       if (!current) await refresh();
       if (!current) return null;
-      return { page: current.pages.get(pathname) ?? null, site: current.site, theme: current.theme };
+      return { page: current.pages.get(pathname) ?? null, site: current.site, theme: current.theme, htmlAttributes: current.htmlAttributes };
     },
 
     /** 整份結果（sitemap、llms.txt 用，見 src/http/seo.js） */

@@ -399,6 +399,8 @@ CREATE TABLE IF NOT EXISTS extensions (
   enabled BOOLEAN NOT NULL,
   CONSTRAINT extensions_key_check CHECK (key ~ '^[A-Z][A-Z0-9_]*$' AND char_length(key) <= 50)
 );
+-- 細項設定（各擴充功能 meta.js 的 settings）；沒有記錄的用預設值
+ALTER TABLE extensions ADD COLUMN IF NOT EXISTS settings JSONB NOT NULL DEFAULT '{}';
 
 -- 啟用時，頁首選單沒有這項功能就加到主選單的最後
 CREATE OR REPLACE FUNCTION set_extension_enabled(ext TEXT, on_off BOOLEAN) RETURNS VOID LANGUAGE plpgsql AS $$

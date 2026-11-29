@@ -141,9 +141,11 @@ export async function exportSiteFiles({ db, storage, parts = DEFAULT_PARTS }) {
       username, displayName: display_name, permissions, passwordHash: password_hash,
     }))) });
   }
-  // 擴充功能的啟用狀態 { 代號: true | false }；沒有列出的視為啟用
+  // 擴充功能的啟用狀態 { 代號: true | false }；沒有列出的視為啟用。有細項設定時寫成 { 代號: { enabled, settings } }
   if (tables.extensions) {
-    entries.push({ name: 'extensions.json', data: json(Object.fromEntries(tables.extensions.map((row) => [row.key, row.enabled]))) });
+    entries.push({ name: 'extensions.json', data: json(Object.fromEntries(tables.extensions.map(({ key, enabled, settings }) => [
+      key, Object.keys(settings ?? {}).length ? { enabled, settings } : enabled,
+    ]))) });
   }
 
   return entries;

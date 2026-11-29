@@ -3,6 +3,7 @@
 // 任何一步失敗都會刪掉這次寫入的檔案，資料庫維持原狀
 import { basename, extname } from 'node:path';
 import { snakeizeKeys } from '../db/index.js';
+import { isValidSetting } from '../../web/src/shared/extensionSettings.js';
 import { EXTENSIONS } from '../extensions/index.js';
 import { NAV_SERVICES } from '../graphql/navigation.js';
 import { fail } from '../lib/errors.js';
@@ -164,9 +165,16 @@ export async function importSite({ db, storage, source, canManageUsers = false }
     }
 
     if (has('extensions')) {
-      // 只保留這個網站有的擴充功能，值要是 true 或 false
+      // 只保留這個網站有的擴充功能；值是 true、false，或 { enabled, settings }（細項設定只留下定義過、值正確的）
       const states = site.extensions && typeof site.extensions === 'object' && !Array.isArray(site.extensions) ? site.extensions : {};
-      tables.extensions = EXTENSIONS.filter(({ key }) => typeof states[key] === 'boolean').map(({ key }) => ({ key, enabled: states[key] }));
+      tables.extensions = EXTENSIONS.flatMap((extension) => {
+        const state = states[extension.key];
+        const enabled = typeof state === 'boolean' ? state : state?.enabled;
+        if (typeof enabled !== 'boolean') return [];
+        const settings = Object.fromEntries(Object.entries(state.settings ?? {})
+          .filter(([name, value]) => extension.settings?.[name] && isValidSetting(extension.settings[name], value)));
+        return [{ key: extension.key, enabled, settings }];
+      });
     }
     if (has('visits')) tables.daily_visits = site.visits;
     if (users) tables.users = users;

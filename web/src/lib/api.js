@@ -153,13 +153,22 @@ export const fetchNavigation = () => query(
 );
 
 // 擴充功能
-export const fetchExtensions = () => query('{ extensions { key label description path system enabled } }');
+/** settings 是細項設定的值（伺服器傳 JSON 文字） */
+export const fetchExtensions = async () => (await query('{ extensions { key label description path system enabled settings } }'))
+  .map((extension) => ({ ...extension, settings: JSON.parse(extension.settings) }));
 
 /** 需要 MANAGE_SITE_CONFIG；啟用時伺服器會把它加回頁首選單 */
 export const setExtensionEnabled = (key, enabled, label) => mutate(
   'mutation ($key: String!, $enabled: Boolean!) { setExtensionEnabled(key: $key, enabled: $enabled) { key enabled } }',
   { key, enabled },
   `已${enabled ? '啟用' : '停用'}「${label}」`,
+);
+
+/** 需要 MANAGE_SITE_CONFIG；changes 只需要寫要改的項目 */
+export const saveExtensionSettings = (key, changes, label) => mutate(
+  'mutation ($key: String!, $settings: String!) { setExtensionSettings(key: $key, settings: $settings) { key } }',
+  { key, settings: JSON.stringify(changes) },
+  `已儲存「${label}」的設定`,
 );
 
 // 內文圖片

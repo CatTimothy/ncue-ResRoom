@@ -44,7 +44,7 @@ export function createStaticHandler(publicDir, { noscript = null, siteUrl = null
       return null;
     });
     if (rendered) {
-      const { page, site, theme } = rendered;
+      const { page, site, theme, htmlAttributes } = rendered;
       // 搜尋引擎與分享用的資訊：取代 index.html 原本通用的描述
       const tags = headTags(page, site, originOf(req, siteUrl));
       html = /<meta name="description"[^>]*>/.test(html)
@@ -58,6 +58,8 @@ export function createStaticHandler(publicDir, { noscript = null, siteUrl = null
         .replace('<div id="app"></div>', () => `<noscript>${body}</noscript><div id="app"></div>`)
         .replace('</head>', () => (colors ? `<noscript><style>:root { ${colors} }</style></noscript></head>` : '</head>'));
       if (page) html = html.replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(page.title)}</title>`);
+      // 擴充功能的細項設定：沒有 JavaScript 時也要套用（有 JavaScript 時網站會再設定一次）
+      if (htmlAttributes) html = html.replace(/<html\b/, () => `<html${htmlAttributes}`);
     }
     res.writeHead(200, {
       'Content-Type': 'text/html; charset=utf-8',

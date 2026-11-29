@@ -27,6 +27,6 @@ const escape = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeA
 
 /**
  * 網站上的預覽：上方是下載連結，下方用 <details> 包住預覽，訪客可以自己收起或展開（不需要 JavaScript）。
- * 收起時瀏覽器不會載入預覽
+ * 收起時瀏覽器不會載入預覽。是否能切換、預覽的高度是擴充功能的設定，見 ./meta.js
  */
 export const previewHtml = ({ href, name, preview }) => `<figure class="doc-preview"><figcaption><a href="${href}">${escape(name)}</a></figcaption><details${preview ? ' open' : ''}><summary>預覽</summary><iframe src="${previewUrl(href)}" title="${escape(name)}" loading="lazy"></iframe></details></figure>\n`;

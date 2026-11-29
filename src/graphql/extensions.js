@@ -1,3 +1,4 @@
+import { isValidSetting, settingsOf } from '../../web/src/shared/extensionSettings.js';
 import { EXTENSIONS } from '../extensions/index.js';
 import { isExtensionEnabled } from '../extensions/state.js';
 import { fail, gqlError } from '../lib/errors.js';
@@ -15,6 +16,8 @@ export const extensionsTypeDefs = /* GraphQL */ `
     "隨系統提供"
     system: Boolean!
     enabled: Boolean!
+    "細項設定的值（JSON 物件），項目見 web/src/extensions/<資料夾>/meta.js 的 settings；沒有設定的是預設值"
+    settings: String!
   }
 
   extend type Query {
@@ -25,6 +28,8 @@ export const extensionsTypeDefs = /* GraphQL */ `
   extend type Mutation {
     "啟用時，若頁首選單沒有這項功能，加到主選單的最後"
     setExtensionEnabled(key: String!, enabled: Boolean!): Extension!
+    "settings 是 JSON 物件，只需要寫要改的項目"
+    setExtensionSettings(key: String!, settings: String!): Extension!
   }
 `;
 
@@ -46,10 +51,15 @@ export function guardExtension(db, extension, resolvers) {
 
 export function createExtensionsResolvers({ db }) {
   async function list() {
-    const rows = await db.prepare('SELECT key, enabled FROM extensions').all();
-    const enabled = new Map(rows.map((row) => [row.key, row.enabled]));
-    return EXTENSIONS.map(({ key, label, description, path, system }) => ({
-      key, label, description, path, system, enabled: enabled.get(key) ?? true,
+    const rows = new Map((await db.prepare('SELECT key, enabled, settings FROM extensions').all()).map((row) => [row.key, row]));
+    return EXTENSIONS.map((extension) => ({
+      key: extension.key,
+      label: extension.label,
+      description: extension.description,
+      path: extension.path,
+      system: extension.system,
+      enabled: rows.get(extension.key)?.enabled ?? true,
+      settings: JSON.stringify(settingsOf(extension, rows.get(extension.key)?.settings)),
     }));
   }
 
@@ -61,6 +71,27 @@ export function createExtensionsResolvers({ db }) {
         if (!EXTENSIONS.some((extension) => extension.key === key)) fail('找不到這個擴充功能');
         await db.prepare('SELECT set_extension_enabled($1, $2)').run(key, enabled);
         return (await list()).find((extension) => extension.key === key);
+      },
+
+      async setExtensionSettings(_, { key, settings }) {
+        const extension = EXTENSIONS.find((item) => item.key === key) ?? fail('找不到這個擴充功能');
+        let changes;
+        try {
+          changes = JSON.parse(settings);
+        } catch {
+          fail('設定格式錯誤');
+        }
+        if (!changes || typeof changes !== 'object' || Array.isArray(changes)) fail('設定格式錯誤');
+        for (const [name, value] of Object.entries(changes)) {
+          const definition = extension.settings?.[name] ?? fail(`「${extension.label}」沒有「${name}」這項設定`);
+          if (!isValidSetting(definition, value)) fail(`「${definition.label}」的值不正確`);
+        }
+        // 新的記錄視為啟用，和沒有記錄時一樣
+        await db.prepare(`
+          INSERT INTO extensions (key, enabled, settings) VALUES ($1, true, $2::jsonb)
+          ON CONFLICT (key) DO UPDATE SET settings = extensions.settings || EXCLUDED.settings
+        `).run(key, JSON.stringify(changes));
+        return (await list()).find((item) => item.key === key);
       },
     }),
   };
