@@ -3,6 +3,7 @@
 import { EditorContent, useEditor } from '@tiptap/vue-3';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { can, uploadContentImage, uploadDocuments } from '../lib/api.js';
+import { embedFromInput } from '../shared/embed.js';
 import { DOCUMENT_ACCEPT, parseDocumentName } from '../shared/format.js';
 import { richTextExtensions } from '../lib/richText.js';
 import { isExtensionEnabled } from '../lib/siteConfig.js';
@@ -135,6 +136,17 @@ function editLink() {
   }
 }
 
+/** 嵌入 YouTube 影片或 Google 地圖：可貼網址或嵌入程式碼 */
+function insertEmbed() {
+  const input = window.prompt('貼上 YouTube 影片網址，或 Google 地圖「分享 → 嵌入地圖」的程式碼');
+  if (!input?.trim()) return;
+  try {
+    exec((c) => c.insertEmbed(embedFromInput(input)));
+  } catch (error) {
+    emit('error', error.message);
+  }
+}
+
 // 段落樣式，和文書處理器的「樣式」選單一樣
 const BLOCK_STYLES = [
   { value: 'paragraph', label: '內文' },
@@ -229,6 +241,10 @@ const TABLE_TOOLS = [
         <button type="button" class="rich-text__button rich-text__button--text" :disabled="disabled || inTable" @click="exec((c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }))">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M3 15h18M9 4v16M15 4v16" /></svg>
           表格
+        </button>
+        <button type="button" class="rich-text__button rich-text__button--text" title="嵌入 YouTube 影片或 Google 地圖" :disabled="disabled || inTable" @click="insertEmbed">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m10 9 5 3-5 3z" /></svg>
+          嵌入
         </button>
       </div>
 

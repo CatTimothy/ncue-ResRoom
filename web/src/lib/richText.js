@@ -1,12 +1,58 @@
 // 文字編輯器（RichTextEditor.vue）的內容格式：畫面上像文書處理器，存檔仍是 Markdown。
-// 只用 Markdown 寫得出來、網站也會顯示的格式（src/lib/content.js 不顯示內嵌 HTML，所以沒有底線、顏色）
+// 只用 Markdown 寫得出來、網站也會顯示的格式（src/lib/content.js 會清掉大部分內嵌 HTML，所以沒有底線、顏色）
+// 例外是嵌入影片與地圖：存成一行 <iframe>，網站只顯示 ../shared/embed.js 允許的網址
+import { Node } from '@tiptap/core';
 import { Markdown, MarkdownManager } from '@tiptap/markdown';
 import Image from '@tiptap/extension-image';
 import { TableKit } from '@tiptap/extension-table';
 import StarterKit from '@tiptap/starter-kit';
+import { parseIframeAttributes } from '../shared/embed.js';
 
 /** 和網站顯示一致：單一換行也會換行（src/lib/content.js 的 breaks） */
 export const MARKED_OPTIONS = { breaks: true, gfm: true };
+
+const IFRAME_ATTRIBUTES = ['src', 'title', 'width', 'height', 'allow', 'allowfullscreen'];
+const escapeAttribute = (value) => String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+/** 嵌入的影片或地圖：自成一段的 <iframe ...></iframe> */
+export const Embed = Node.create({
+  name: 'embed',
+  group: 'block',
+  atom: true,
+  draggable: true,
+  addAttributes: () => Object.fromEntries(IFRAME_ATTRIBUTES.map((name) => [name, {
+    default: null,
+    // allowfullscreen 沒有值：有寫就是 true
+    parseHTML: name === 'allowfullscreen' ? (element) => element.hasAttribute(name) : (element) => element.getAttribute(name),
+    renderHTML: (attrs) => (attrs[name] === null || attrs[name] === false ? {} : { [name]: attrs[name] === true ? '' : attrs[name] }),
+  }])),
+  parseHTML: () => [{ tag: 'iframe[src]' }],
+  renderHTML: ({ HTMLAttributes }) => ['div', { class: 'embed' }, ['iframe', { ...HTMLAttributes, loading: 'lazy' }]],
+  markdownTokenName: 'embed',
+  markdownTokenizer: {
+    name: 'embed',
+    level: 'block',
+    start: (src) => src.search(/^ {0,3}<iframe\b/im),
+    tokenize: (src) => {
+      const match = src.match(/^ {0,3}(<iframe\b[^>]*>)\s*<\/iframe>[ \t]*(?:\r?\n|$)/i);
+      if (match) return { type: 'embed', raw: match[0], attrs: parseIframeAttributes(match[1]) };
+    },
+  },
+  parseMarkdown: (token, helpers) => helpers.createNode('embed', Object.fromEntries(IFRAME_ATTRIBUTES.map((name) => [
+    name, name === 'allowfullscreen' ? name in token.attrs : token.attrs[name] ?? null,
+  ]))),
+  renderMarkdown: (node) => {
+    const attrs = IFRAME_ATTRIBUTES.flatMap((name) => {
+      const value = node.attrs[name];
+      if (value === null || value === false || value === '') return [];
+      return [value === true ? ` ${name}` : ` ${name}="${escapeAttribute(value)}"`];
+    });
+    return `<iframe${attrs.join('')}></iframe>`;
+  },
+  addCommands() {
+    return { insertEmbed: (attrs) => ({ commands }) => commands.insertContent({ type: this.name, attrs }) };
+  },
+});
 
 export const richTextExtensions = () => [
   StarterKit.configure({
@@ -18,6 +64,7 @@ export const richTextExtensions = () => [
   // 圖片放在段落裡，和 Markdown 的 ![說明](網址) 一樣
   Image.configure({ inline: true }),
   TableKit.configure({ table: { resizable: false } }),
+  Embed,
   Markdown.configure({ markedOptions: MARKED_OPTIONS }),
 ];
 

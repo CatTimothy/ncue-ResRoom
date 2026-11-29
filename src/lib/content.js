@@ -1,5 +1,6 @@
 import { Marked } from 'marked';
 import sanitizeHtml from 'sanitize-html';
+import { EMBED_HOSTNAMES } from '../../web/src/shared/embed.js';
 
 const { allowedTags, allowedAttributes } = sanitizeHtml.defaults;
 
@@ -11,8 +12,7 @@ const PAGE_OPTIONS = {
     img: ['src', 'alt', 'width', 'height', 'loading'],
     iframe: ['src', 'title', 'width', 'height', 'allow', 'allowfullscreen', 'loading'],
   },
-  // 僅允許影片與地圖嵌入
-  allowedIframeHostnames: ['www.youtube.com', 'www.youtube-nocookie.com', 'www.google.com'],
+  allowedIframeHostnames: EMBED_HOSTNAMES,
   allowIframeRelativeUrls: false,
 };
 

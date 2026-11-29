@@ -780,6 +780,16 @@ h2 {
   outline-offset: 2px;
 }
 
+/* 編輯時點嵌入的影片會選取整個區塊，不會開始播放 */
+.rich-text__content .embed iframe {
+  pointer-events: none;
+}
+
+.rich-text__content .embed.ProseMirror-selectednode iframe {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
 .rich-text__content a {
   color: var(--primary);
 }
@@ -1549,6 +1559,18 @@ h2 {
 
 .article__chunk img {
   margin-block: 1.5rem;
+  border-radius: 0.75rem;
+}
+
+/* 嵌入的影片與地圖：寬度跟著內文，維持 16:9 */
+.article__body iframe {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  margin-block: 1.5rem;
+  border: 0;
   border-radius: 0.75rem;
 }
 

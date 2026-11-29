@@ -31,3 +31,14 @@ test('公告也一樣：單一換行維持換行', () => {
   const content = '第一行\n第二行\n\n[申請表.doc](/files/00000000-0000-0000-0000-000000000000.doc)';
   assert.equal(shown(renderAnnouncement({ content: roundTrip(content) })), shown(renderAnnouncement({ content })));
 });
+
+test('嵌入的影片與地圖存成 <iframe> 後顯示不變', () => {
+  const source = [
+    '介紹影片', '',
+    '<iframe src="https://www.youtube.com/embed/abc?start=5&amp;rel=0" title="影片" allow="encrypted-media" allowfullscreen></iframe>', '',
+    '<iframe src="https://www.google.com/maps/embed?pb=1" width="600" height="450"></iframe>', '',
+    '結尾',
+  ].join('\n');
+  samePage(source);
+  assert.match(roundTrip(source), /<iframe src="https:\/\/www\.youtube\.com\/embed\/abc\?start=5&amp;rel=0" title="影片" allow="encrypted-media" allowfullscreen><\/iframe>/);
+});
