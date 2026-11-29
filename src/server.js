@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
+import { findOffice, OFFICE_HINT } from './lib/office.js';
 import { DEFAULT_USER, defaultPasswordUsers, ensureDefaultUser } from './lib/password.js';
 
 // 啟動時的檢查（資料庫、上傳資料夾的權限）失敗就直接結束，不要等到使用時才出錯
@@ -19,6 +20,11 @@ const { server, db } = await createApp({
 if (await ensureDefaultUser(db)) console.warn(`已建立預設帳號 ${DEFAULT_USER.username}，密碼是 ${DEFAULT_USER.password}。`);
 const unsafeUsers = await defaultPasswordUsers(db);
 if (unsafeUsers.length) console.warn(`警告：以下帳號還在使用預設密碼，請立刻登入並在「帳號設定」更改：${unsafeUsers.join('、')}`);
+
+// Word 文件的預覽要用 LibreOffice 轉成 PDF；沒有安裝時網站照常運作，只是 Word 無法預覽。在背景檢查，不拖慢啟動
+findOffice().then((found) => {
+  if (!found) console.warn(`提醒：找不到 LibreOffice，內文的 Word 文件無法預覽（PDF 不受影響）。${OFFICE_HINT}；安裝在其他位置時用環境變數 SOFFICE_PATH 指定 soffice 的路徑，安裝後重新啟動伺服器。`);
+});
 
 const port = Number(process.env.PORT) || 4000;
 server.listen(port, () => console.log(`網站：http://localhost:${port}/，GraphQL API：http://localhost:${port}/graphql`));
