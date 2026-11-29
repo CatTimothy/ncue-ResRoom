@@ -86,8 +86,8 @@ const remove = () => confirmDelete(
         </template>
       </ItemStatus>
 
-      <!-- HTML 頁面有自己的樣式，放在 iframe 裡 -->
-      <HtmlFrame v-if="status === 'ready' && item.document" class="article" :html="item.document" :title="item.title" />
+      <!-- HTML 頁面有自己的樣式，放在 iframe 裡；寬度不受內文的 44rem 限制，由頁面自己決定 -->
+      <HtmlFrame v-if="status === 'ready' && item.document" :html="item.document" :title="item.title" />
       <ArticleBody
         v-else-if="status === 'ready'"
         class="article"
