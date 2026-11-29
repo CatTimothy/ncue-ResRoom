@@ -44,9 +44,23 @@ export function createFileHandler({ db, storage }) {
   }
 
   /**
-   * 原始檔一律下載，不留在瀏覽器快取佔空間。
-   * 例外是內文的 PDF 預覽（?inline）：在瀏覽器內建的 PDF 檢視器開啟，快取 1 小時，不用每次看頁面都重新下載
+   * 內文的文件預覽（?inline）：在瀏覽器內建的 PDF 檢視器開啟，快取 1 小時，不用每次看頁面都重新下載。
+   * Word 文件第一次預覽時轉成 PDF（src/lib/office.js）；伺服器沒有 LibreOffice 時顯示說明
    */
+  async function servePreview(res, storedName, filename) {
+    const word = !storedName.endsWith('.pdf');
+    const path = word ? await storage.previewOf(storedName).catch((error) => console.error(error)) : storage.pathOf(storedName);
+    if (!path) return respond(res, 503, '這份文件目前無法預覽，請下載後開啟。');
+    return send(res, path, {
+      'Content-Type': 'application/pdf',
+      'Cache-Control': 'private, max-age=3600',
+      'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(word ? `${filename.replace(/\.[^.]+$/, '')}.pdf` : filename)}`,
+      // 預覽要能放在網站自己的頁面裡
+      'Content-Security-Policy': "default-src 'none'; frame-ancestors 'self'",
+    });
+  }
+
+  /** 原始檔一律下載，不留在瀏覽器快取佔空間；文件的預覽見 servePreview */
   async function serveOriginal(res, storedName, inline) {
     const row = await db.prepare(`
       SELECT COALESCE(filename, stored_name) AS filename FROM photos WHERE stored_name = $1
@@ -54,13 +68,12 @@ export function createFileHandler({ db, storage }) {
       SELECT filename FROM documents WHERE stored_name = $1
     `).get(storedName);
     if (!row) return respond(res, 404, 'Not found');
-    const pdf = inline && storedName.endsWith('.pdf');
+    // 照片只會是圖片，所以這些副檔名一定是文件
+    if (inline && /\.(?:pdf|docx?)$/.test(storedName)) return servePreview(res, storedName, row.filename);
     return send(res, storage.pathOf(storedName), {
-      'Content-Type': pdf ? 'application/pdf' : 'application/octet-stream',
-      'Cache-Control': pdf ? 'private, max-age=3600' : 'no-store',
-      'Content-Disposition': `${pdf ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(row.filename)}`,
-      // 預覽要能放在網站自己的頁面裡
-      ...(pdf && { 'Content-Security-Policy': "default-src 'none'; frame-ancestors 'self'" }),
+      'Content-Type': 'application/octet-stream',
+      'Cache-Control': 'no-store',
+      'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(row.filename)}`,
     });
   }
 

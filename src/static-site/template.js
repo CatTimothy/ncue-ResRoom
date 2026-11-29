@@ -27,7 +27,10 @@ export function urlsFor(route, mode = 'files') {
   /** 網站內的絕對網址換成相對路徑；檔案直接對應，其他網址當作頁面 */
   const local = (url) => {
     if (!url.startsWith('/') || url.startsWith('//')) return url;
-    const [, path, suffix = ''] = /^([^?#]*)(?:\?[^#]*)?(#.*)?$/.exec(url);
+    const [, path, query, suffix = ''] = /^([^?#]*)(\?[^#]*)?(#.*)?$/.exec(url);
+    // Word 文件的預覽是轉好的 PDF（見 index.js 的 referencedFiles）
+    const word = query === '?inline' && /^\/files\/([0-9a-f-]{36})\.docx?$/.exec(path);
+    if (word) return `${prefix}files/preview/${word[1]}.pdf${suffix}`;
     if (path.startsWith('/files/') || /\.[a-z0-9]+$/i.test(path)) return prefix + path.slice(1) + suffix;
     return to(path) + suffix;
   };

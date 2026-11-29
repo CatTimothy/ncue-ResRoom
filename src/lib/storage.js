@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { rename, rm, writeFile } from 'node:fs/promises';
+import { rename, rm, stat, writeFile } from 'node:fs/promises';
 import { extname, join, parse, resolve, win32 } from 'node:path';
 import sharp from 'sharp';
 import { fail } from './errors.js';
+import { convertToPdf } from './office.js';
 
 // 網頁顯示用的壓縮版：長邊最多 1600 像素；同時去除 EXIF，避免拍攝地點等資訊外流
 const DISPLAY_MAX_SIDE = 1600;
@@ -47,18 +48,36 @@ function ensureWritableDir(dir) {
 export function createStorage({ db, dataDir }) {
   const uploadsDir = join(dataDir, 'uploads');
   const displayDir = join(dataDir, 'display'); // 可由原始檔重新產生，不需要備份
+  const previewDir = join(dataDir, 'previews'); // Word 文件轉成的 PDF，同樣可以重新產生
   ensureWritableDir(uploadsDir);
   ensureWritableDir(displayDir);
+  ensureWritableDir(previewDir);
 
   const pathOf = (storedName) => join(uploadsDir, storedName);
   const displayIdOf = (storedName) => parse(storedName).name;
   const displayPath = (id) => join(displayDir, `${id}.webp`);
   const displayPathOf = (storedName) => displayPath(displayIdOf(storedName));
+  const previewPathOf = (storedName) => join(previewDir, `${displayIdOf(storedName)}.pdf`);
 
   const remove = (storedName) => Promise.all([
     rm(pathOf(storedName), { force: true }),
     rm(displayPathOf(storedName), { force: true }),
+    rm(previewPathOf(storedName), { force: true }),
   ]);
+
+  /** 轉換中的文件；同一份同時有多個人要看時只轉一次 */
+  const converting = new Map();
+
+  /** Word 文件預覽用的 PDF：第一次看時轉換，之後沿用 */
+  async function previewOf(storedName) {
+    const target = previewPathOf(storedName);
+    if (await stat(target).catch(() => null)) return target;
+    if (!converting.has(storedName)) {
+      converting.set(storedName, convertToPdf(pathOf(storedName), target).finally(() => converting.delete(storedName)));
+    }
+    await converting.get(storedName);
+    return target;
+  }
 
   async function createDisplay(storedName) {
     const target = displayPathOf(storedName);
@@ -124,6 +143,7 @@ export function createStorage({ db, dataDir }) {
     pathOf,
     displayPath,
     createDisplay,
+    previewOf,
     displayUrlOf,
     save,
     saveImage,

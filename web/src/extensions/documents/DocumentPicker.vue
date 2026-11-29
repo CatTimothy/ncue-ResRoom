@@ -1,10 +1,10 @@
 <script setup>
-// 文字編輯器的「文件 → 選擇已有的」與「嵌入 → 文件」：從已上傳的文件選一份，PDF 可以先預覽
+// 文字編輯器的「文件 → 選擇已有的」與「嵌入 → 文件」：從已上傳的文件選一份，PDF、Word 可以先預覽
 import { ref, useTemplateRef } from 'vue';
 import EditorDialog from '../../components/EditorDialog.vue';
 import { fetchDocuments } from '../../lib/api.js';
-import { isPdfUrl, pdfPreviewUrl } from './pdf.js';
-import { documentNode } from './PdfDocument.js';
+import { documentNode } from './DocumentPreview.js';
+import { isPreviewable, previewUrl } from './preview.js';
 
 /** insert 的內容是編輯器的節點（JSON） */
 const emit = defineEmits(['insert']);
@@ -55,12 +55,12 @@ defineExpose({
         <small v-else-if="!documents.length">還沒有上傳任何文件，請用「文件 → 上傳」。</small>
       </label>
       <template v-if="selected">
-        <label v-if="isPdfUrl(selected.url)" class="document-check">
+        <label v-if="isPreviewable(selected.url)" class="document-check">
           <input v-model="preview" type="checkbox" />
-          在內容中顯示 PDF 預覽（取消時只放下載連結）
+          預設展開預覽（訪客也可以自己展開或收起）
         </label>
-        <small v-else>這份文件不是 PDF，會插入下載連結。</small>
-        <iframe v-if="isPdfUrl(selected.url) && preview" :key="selected.url" class="embed-dialog__preview embed-dialog__preview--pdf" :src="pdfPreviewUrl(selected.url)" :title="selected.title"></iframe>
+        <small v-else>這份文件不是 PDF 或 Word，無法預覽，會插入下載連結。</small>
+        <iframe v-if="isPreviewable(selected.url) && preview" :key="selected.url" class="embed-dialog__preview embed-dialog__preview--pdf" :src="previewUrl(selected.url)" :title="selected.title"></iframe>
       </template>
     </EditorDialog>
   </Teleport>

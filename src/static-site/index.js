@@ -3,7 +3,7 @@
 // 每個網址是一個資料夾裡的 index.html，連結都是相對路徑，放到任何網頁伺服器或直接開啟檔案都能瀏覽。
 // 修改 web/ 的版面時，這裡的對應樣板也要一起改
 import { readFile, stat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, parse } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_IMAGES } from '../../web/src/shared/defaultImages.js';
 import { telHref } from '../../web/src/shared/format.js';
@@ -312,6 +312,12 @@ async function referencedFiles(htmlFiles, db, storage) {
   for (const name of originals) {
     const path = storage.pathOf(name);
     if (await stat(path).catch(() => null)) entries.push({ name: `files/${name}`, path });
+  }
+  // Word 文件的預覽：轉成 PDF 放在 files/preview/（見 template.js 的 local）；沒有 LibreOffice 時略過
+  const words = new Set([...text.matchAll(/files\/([0-9a-f-]{36}\.docx?)\?inline/g)].map((m) => m[1]));
+  for (const name of words) {
+    const path = await storage.previewOf(name).catch(() => null);
+    if (path) entries.push({ name: `files/preview/${parse(name).name}.pdf`, path });
   }
   return entries;
 }

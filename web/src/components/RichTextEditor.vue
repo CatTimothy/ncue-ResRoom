@@ -8,8 +8,8 @@ import { DOCUMENT_ACCEPT, parseDocumentName } from '../shared/format.js';
 import { markdownToContent, richTextExtensions } from '../lib/richText.js';
 import { isExtensionEnabled } from '../lib/siteConfig.js';
 import DocumentPicker from '../extensions/documents/DocumentPicker.vue';
-import { documentNode } from '../extensions/documents/PdfDocument.js';
-import PdfDocumentView from '../extensions/documents/PdfDocumentView.vue';
+import { documentNode } from '../extensions/documents/DocumentPreview.js';
+import DocumentPreviewView from '../extensions/documents/DocumentPreviewView.vue';
 import EmbedDialog from './EmbedDialog.vue';
 
 const props = defineProps({
@@ -39,7 +39,7 @@ const isImage = (file) => file.type.startsWith('image/');
 const editor = useEditor({
   content: markdownToContent(props.modelValue),
   editable: !props.disabled,
-  extensions: richTextExtensions({ pdfView: PdfDocumentView }),
+  extensions: richTextExtensions({ previewView: DocumentPreviewView }),
   editorProps: {
     attributes: {
       class: 'article__body rich-text__content',
@@ -98,7 +98,7 @@ async function uploadAll(files, send) {
 const imageNodes = async (files) => (await uploadAll(files, (list) => Promise.allSettled(list.map(uploadContentImage))))
   .map(({ url, name }) => ({ type: 'paragraph', content: [{ type: 'image', attrs: { src: url, alt: name } }] }));
 
-/** 透過文件 API 上傳，所以也會列在「文件下載」頁；內容裡插入下載連結，一份一段。PDF 預設顯示預覽 */
+/** 透過文件 API 上傳，所以也會列在「文件下載」頁；內容裡插入下載連結，一份一段。PDF、Word 預設顯示預覽 */
 const documentNodes = async (files) => (await uploadAll(files, (list) => uploadDocuments(list.map((file) => ({ file, ...parseDocumentName(file.name) })))))
   .map((doc) => documentNode(doc));
 

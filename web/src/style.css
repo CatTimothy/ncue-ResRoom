@@ -808,13 +808,13 @@ h2 {
 }
 
 .rich-text__content .embed.ProseMirror-selectednode iframe,
-.rich-text__content .pdf-embed.ProseMirror-selectednode {
+.rich-text__content .doc-preview.ProseMirror-selectednode {
   outline: 3px solid var(--primary);
   outline-offset: 2px;
 }
 
-/* 編輯畫面的 PDF（PdfDocumentView.vue）：檔名與「取消預覽」按鈕 */
-.rich-text__content .pdf-embed__head {
+/* 編輯畫面的文件預覽（DocumentPreviewView.vue）：檔名與「取消預覽」按鈕 */
+.rich-text__content .doc-preview__head {
   display: flex;
   gap: 0.5rem;
   align-items: center;
@@ -1643,24 +1643,28 @@ h2 {
   border-radius: 0.75rem;
 }
 
-/* PDF 預覽：瀏覽器內建的檢視器，比影片高，下方是下載連結 */
-.article__body .pdf-embed {
+/* 文件預覽（web/src/extensions/documents/preview.js）：上方是下載連結，下方的「預覽」可以展開或收起 */
+.article__body .doc-preview {
+  --doc-preview-height: min(80vh, 56rem);
   margin: 1.5rem 0;
-  padding: 0.5rem;
+  padding: 0.5rem 0.75rem;
   border: 1px solid var(--line);
   border-radius: 0.75rem;
 }
 
-.article__body .pdf-embed iframe {
-  height: min(80vh, 56rem);
-  margin: 0;
+.article__body .doc-preview summary {
+  width: fit-content;
+  margin-top: 0.25rem;
+  color: var(--text-soft);
+  cursor: pointer;
+}
+
+.article__body .doc-preview iframe {
+  height: var(--doc-preview-height);
+  margin: 0.5rem 0 0;
   aspect-ratio: auto;
   border-radius: 0.5rem;
   background: var(--background);
-}
-
-.article__body .pdf-embed figcaption {
-  padding: 0.5rem 0.25rem 0;
 }
 
 /* 內文的照片用相簿的樣式顯示 */
