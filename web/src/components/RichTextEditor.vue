@@ -4,13 +4,13 @@ import { EditorContent, useEditor } from '@tiptap/vue-3';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useDropdown } from '../composables/useDropdown.js';
 import { can, uploadContentImage, uploadDocuments } from '../lib/api.js';
-import { embedFromInput } from '../shared/embed.js';
 import { DOCUMENT_ACCEPT, parseDocumentName } from '../shared/format.js';
 import { markdownToContent, richTextExtensions } from '../lib/richText.js';
 import { isExtensionEnabled } from '../lib/siteConfig.js';
 import DocumentPicker from '../extensions/documents/DocumentPicker.vue';
 import { documentNode } from '../extensions/documents/PdfDocument.js';
 import PdfDocumentView from '../extensions/documents/PdfDocumentView.vue';
+import EmbedDialog from './EmbedDialog.vue';
 
 const props = defineProps({
   modelValue: { type: String, required: true },
@@ -23,8 +23,10 @@ const emit = defineEmits(['update:modelValue', 'error']);
 const documentsEnabled = isExtensionEnabled('DOCUMENTS');
 const canUploadDocuments = can('MANAGE_DOCUMENTS') && documentsEnabled;
 const fileInput = ref(null);
+const embedDialog = ref(null);
 const documentPicker = ref(null);
 const { open: documentMenuOpen, toggle: toggleDocumentMenu, close: closeDocumentMenu } = useDropdown('documentMenu');
+const { open: embedMenuOpen, toggle: toggleEmbedMenu, close: closeEmbedMenu } = useDropdown('embedMenu');
 const documentInput = ref(null);
 const uploading = ref(0);
 /** 還在上傳的拖放位置；上傳期間內容可能改變，位置要跟著移動 */
@@ -145,22 +147,18 @@ function editLink() {
 /** 選單的項目：先收起選單再執行 */
 function choose(action) {
   closeDocumentMenu();
+  closeEmbedMenu();
   action();
 }
 
 /** 視窗按「插入」：放在游標位置 */
 const insertNode = (node) => exec((c) => c.insertContent(node));
 
-/** 嵌入 YouTube 影片或 Google 地圖：可貼網址或嵌入程式碼 */
-function insertEmbed() {
-  const input = window.prompt('貼上 YouTube 影片網址，或 Google 地圖「分享 → 嵌入地圖」的程式碼');
-  if (!input?.trim()) return;
-  try {
-    insertNode({ type: 'embed', attrs: embedFromInput(input) });
-  } catch (error) {
-    emit('error', error.message);
-  }
-}
+const EMBED_ITEMS = [
+  { label: '影片', action: () => embedDialog.value.open('video') },
+  ...(documentsEnabled ? [{ label: '文件', action: () => documentPicker.value.open() }] : []),
+  { label: '其他（iframe）', action: () => embedDialog.value.open('iframe') },
+];
 
 // 段落樣式，和文書處理器的「樣式」選單一樣
 const BLOCK_STYLES = [
@@ -264,10 +262,18 @@ const TABLE_TOOLS = [
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M3 15h18M9 4v16M15 4v16" /></svg>
           表格
         </button>
-        <button type="button" class="rich-text__button rich-text__button--text" title="嵌入 YouTube 影片或 Google 地圖" :disabled="disabled || inTable" @click="insertEmbed">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m10 9 5 3-5 3z" /></svg>
-          嵌入
-        </button>
+        <div ref="embedMenu" class="dropdown">
+          <button type="button" class="rich-text__button rich-text__button--text" title="嵌入影片、PDF 文件或其他網頁" aria-haspopup="menu" aria-controls="rich-text-embed-menu" :aria-expanded="embedMenuOpen" :disabled="disabled || inTable" @click="toggleEmbedMenu">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m10 9 5 3-5 3z" /></svg>
+            嵌入
+            <svg class="icon icon--small" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </button>
+          <ul v-show="embedMenuOpen" id="rich-text-embed-menu" class="dropdown__menu rich-text__menu" aria-label="嵌入">
+            <li v-for="item in EMBED_ITEMS" :key="item.label">
+              <button type="button" @click="choose(item.action)">{{ item.label }}</button>
+            </li>
+          </ul>
+        </div>
       </div>
 
       <div v-if="inTable" class="rich-text__group rich-text__group--table" role="group" aria-label="表格">
@@ -279,6 +285,7 @@ const TABLE_TOOLS = [
 
     <EditorContent :editor="editor" class="rich-text__body" />
 
+    <EmbedDialog ref="embedDialog" @insert="insertNode" />
     <DocumentPicker v-if="documentsEnabled" ref="documentPicker" @insert="insertNode" />
     <input ref="fileInput" type="file" accept="image/*" multiple hidden @change="onFilesPicked($event, true)" />
     <input ref="documentInput" type="file" :accept="DOCUMENT_ACCEPT" multiple hidden @change="onFilesPicked($event, false)" />

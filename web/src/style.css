@@ -812,8 +812,13 @@ h2 {
   border-top: 0;
 }
 
-/* 嵌入視窗（DocumentPicker.vue）的預覽 */
-.embed-dialog__preview {
+/* 嵌入視窗（EmbedDialog.vue、DocumentPicker.vue）的預覽 */
+.embed-dialog__code {
+  min-height: 0;
+}
+
+.embed-dialog__preview,
+.embed-dialog__empty {
   width: 100%;
   aspect-ratio: 16 / 9;
   border: 1px dashed var(--line);
@@ -823,6 +828,13 @@ h2 {
 .embed-dialog__preview--pdf {
   aspect-ratio: auto;
   height: min(50vh, 28rem);
+}
+
+.embed-dialog__empty {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--text-soft);
 }
 
 .rich-text__content a {

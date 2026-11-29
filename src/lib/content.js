@@ -1,6 +1,5 @@
 import { Marked } from 'marked';
 import sanitizeHtml from 'sanitize-html';
-import { EMBED_HOSTNAMES } from '../../web/src/shared/embed.js';
 import { isPdfPreviewUrl, pdfFromToken, pdfPreviewHtml } from '../../web/src/extensions/documents/pdf.js';
 
 const { allowedTags, allowedAttributes } = sanitizeHtml.defaults;
@@ -13,9 +12,7 @@ const PAGE_OPTIONS = {
     img: ['src', 'alt', 'width', 'height', 'loading'],
     iframe: ['src', 'title', 'width', 'height', 'allow', 'allowfullscreen', 'loading'],
   },
-  // 僅允許影片與地圖嵌入，以及站內 PDF 的預覽；不允許的 iframe 直接拿掉
-  allowedIframeHostnames: EMBED_HOSTNAMES,
-  allowIframeRelativeUrls: true,
+  // 內容由有權限的管理員編輯，可以嵌入任何 https 網頁（影片、地圖、表單等）；站內的只有 PDF 預覽。不允許的 iframe 直接拿掉
   exclusiveFilter: (frame) => frame.tag === 'iframe' && !/^https:\/\//i.test(frame.attribs.src ?? '') && !isPdfPreviewUrl(frame.attribs.src),
 };
 

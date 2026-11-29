@@ -242,7 +242,7 @@ curl http://localhost:4000/graphql -b cookies.txt -F "operations=<operations.jso
 
 在 Windows 上，直接把中文寫在 curl 參數裡會變成亂碼，所以請像上面一樣從檔案讀取。
 
-前端顯示時請用 `html` 欄位。頁面會移除 `<script>`、`<style>`、`style` 屬性與事件屬性；`<iframe>` 僅允許 YouTube 和 `www.google.com`（地圖），清單在 `web/src/shared/embed.js`。文字編輯器的「嵌入」按鈕會把影片或地圖存成 Markdown 裡獨立一行的 `<iframe>`。
+前端顯示時請用 `html` 欄位。頁面會移除 `<script>`、`<style>`、`style` 屬性與事件屬性；`<iframe>` 只保留 https 網址和站內 PDF 的預覽。文字編輯器的「嵌入」選單可以嵌入影片（YouTube）、文件，或用網址、`<iframe>` 程式碼嵌入其他網頁（例如 Google 地圖），存成 Markdown 裡獨立一行的 `<iframe>`。
 
 Markdown 最外層自成一段、只有一個站內 PDF 連結的段落（例如 `[簡章](/files/….pdf)`）會用瀏覽器內建的 PDF 檢視器顯示預覽（`/files/….pdf?inline`），下方保留下載連結；連結標題寫 `"不預覽"` 時只顯示連結。文字編輯器裡可以按「取消預覽」切換，規則在 `web/src/extensions/documents/pdf.js`。文字編輯器的「文件」選單可以選擇已上傳的文件，或上傳新的文件。
 

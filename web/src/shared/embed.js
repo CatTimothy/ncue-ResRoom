@@ -1,6 +1,5 @@
-// 內容裡可以嵌入的 <iframe>：網站顯示時（src/lib/content.js）和文字編輯器的「嵌入」按鈕共用
-/** 僅允許影片與地圖嵌入 */
-export const EMBED_HOSTNAMES = ['www.youtube.com', 'www.youtube-nocookie.com', 'www.google.com'];
+// 文字編輯器「嵌入」的網頁（影片、地圖、表單等）：貼上的網址或 <iframe> 程式碼 → iframe 的屬性
+// 網站顯示時（src/lib/content.js）只保留 https 網址
 
 const YOUTUBE_ALLOW = 'accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
 
@@ -27,27 +26,31 @@ const decodeEntities = (text) => text
   .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
 /**
- * 使用者貼上的網址或嵌入程式碼 → iframe 的屬性；不支援的網址丟出錯誤。
- * YouTube 的一般影片網址會換成嵌入網址；Google 地圖要用「分享 → 嵌入地圖」的程式碼或網址
+ * 網址或 <iframe> 程式碼 → iframe 的屬性；不能嵌入時丟出錯誤。
+ * YouTube 的一般影片網址會換成嵌入網址；videoOnly 時只接受 YouTube（「嵌入 → 影片」）
  */
-export function embedFromInput(input) {
+export function embedFromInput(input, { videoOnly = false } = {}) {
   const text = input.trim();
-  const fromCode = /^<iframe\b/i.test(text) ? parseIframeAttributes(text) : null;
+  const code = /^<iframe\b/i.test(text) ? parseIframeAttributes(text) : null;
   let url;
   try {
-    url = new URL(fromCode ? fromCode.src ?? '' : text);
+    url = new URL(code ? code.src ?? '' : text);
   } catch {
-    throw new Error('請貼上 YouTube 影片網址，或 Google 地圖「分享 → 嵌入地圖」的程式碼。');
+    throw new Error(videoOnly ? '請貼上 YouTube 影片網址。' : '請貼上網址或 <iframe> 嵌入程式碼。');
   }
   const video = youtubeId(url);
   if (video) {
     const start = url.searchParams.get('t') ?? url.searchParams.get('start');
     const embed = new URL(`https://www.youtube.com/embed/${encodeURIComponent(video)}`);
     if (start && /^\d+s?$/.test(start)) embed.searchParams.set('start', start.replace('s', ''));
-    return { src: embed.href, title: fromCode?.title || 'YouTube 影片', allow: YOUTUBE_ALLOW, allowfullscreen: true };
+    return { src: embed.href, title: code?.title || 'YouTube 影片', allow: YOUTUBE_ALLOW, allowfullscreen: true };
   }
-  if (url.protocol === 'https:' && url.hostname === 'www.google.com' && url.pathname.startsWith('/maps/embed')) {
-    return { src: url.href, title: fromCode?.title || 'Google 地圖', allow: null, allowfullscreen: true };
-  }
-  throw new Error('只能嵌入 YouTube 影片和 Google 地圖。Google 地圖請用「分享 → 嵌入地圖」複製的程式碼。');
+  if (videoOnly) throw new Error('只支援 YouTube 影片，其他網頁請用「嵌入 → 其他」。');
+  if (url.protocol !== 'https:') throw new Error('只能嵌入 https:// 開頭的網址。');
+  return {
+    src: url.href,
+    title: code?.title || url.hostname,
+    allow: code?.allow || null,
+    allowfullscreen: code ? 'allowfullscreen' in code : true,
+  };
 }

@@ -54,3 +54,7 @@ test('PDF 文件預設預覽，不預覽的存成標題 "不預覽"；存檔後�
   assert.ok(!html.includes('不預覽'));
   assert.equal(roundTrip(source), source);
 });
+
+test('其他網站的 <iframe> 存檔後顯示不變', () => {
+  samePage('<iframe src="https://forms.example/x" title="表單" allow="fullscreen"></iframe>');
+});

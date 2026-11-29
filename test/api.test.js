@@ -716,13 +716,16 @@ test('inline HTML pages are sanitized but keep allowed embeds', async () => {
   const content = `<h1 class="x">標題</h1><script>alert(1)</script><img src="a.png" alt="圖" onerror="alert(1)">
     <a href="javascript:alert(1)">x</a>
     <iframe src="https://www.youtube.com/embed/abc" title="影片"></iframe>
-    <iframe src="https://evil.example/x"></iframe>`;
+    <iframe src="https://forms.example/x"></iframe>
+    <iframe src="http://evil.example/x"></iframe>
+    <iframe src="/graphql"></iframe>`;
   const { data, errors } = await gql(SAVE_PAGE, { slug: 'about', title: '簡介', content, format: 'HTML' });
   assert.equal(errors, undefined);
   const { html, source } = data.savePage;
   assert.ok(html.includes('<h1 class="x">標題</h1>'));
   assert.ok(html.includes('https://www.youtube.com/embed/abc'));
-  for (const bad of ['<script', 'onerror', 'javascript:', 'evil.example']) {
+  assert.ok(html.includes('https://forms.example/x'));
+  for (const bad of ['<script', 'onerror', 'javascript:', 'evil.example', '/graphql', '<iframe></iframe>']) {
     assert.ok(!html.includes(bad), `html should not contain ${bad}`);
   }
   assert.equal(source, content);
