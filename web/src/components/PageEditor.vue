@@ -1,6 +1,7 @@
 <script setup>
 import { computed, defineAsyncComponent, ref, useId, useTemplateRef } from 'vue';
 import { fetchPageSource, savePage } from '../lib/api.js';
+import { rocDateText, taipeiDay } from '../shared/format.js';
 import { pagePath, parsePageUrl, RESERVED_SLUGS } from '../shared/navigation.js';
 import { useLeaveGuard } from '../composables/useEditMode.js';
 import { useEditor } from '../composables/useEditor.js';
@@ -53,7 +54,19 @@ if (props.slug) {
   });
 }
 
+/** 沒填網址時用今天的日期（例如 2026-11-29），已經有頁面就加上 -2、-3… */
+async function freeDayUrl() {
+  const day = taipeiDay();
+  for (let n = 1; ; n += 1) {
+    const slug = n === 1 ? day : `${day}-${n}`;
+    if (slug === existingSlug.value || !(await fetchPageSource(slug))) return slug;
+  }
+}
+
 const submit = () => run(async () => {
+  // 標題、網址沒填時用今天的日期
+  if (!form.title.trim()) form.title = rocDateText(Date.now());
+  if (!form.url.trim()) form.url = await freeDayUrl();
   const url = parsed.value;
   if (!url) {
     error.value = '網址只能用小寫英文、數字和連字號，例如 test、/test 或 /pages/test。';
@@ -88,13 +101,13 @@ const submit = () => run(async () => {
     <p v-if="loading" class="loading">載入中…</p>
     <label class="field">
       <span>頁面標題</span>
-      <input v-model="form.title" required maxlength="200" :disabled="loading" />
+      <input v-model="form.title" maxlength="200" :placeholder="`沒填時用今天的日期：${rocDateText(Date.now())}`" :disabled="loading" />
     </label>
     <label class="field">
       <span>頁面網址</span>
-      <input v-model="form.url" required maxlength="110" placeholder="例如 guide-2026 或 /guide-2026" :disabled="loading" />
+      <input v-model="form.url" maxlength="110" placeholder="例如 guide-2026 或 /guide-2026" :disabled="loading" />
       <small>
-        小寫英文、數字和連字號。輸入 guide-2026 會放在 /pages/guide-2026；開頭加上 /（例如 /guide-2026）會直接放在網站第一層。
+        小寫英文、數字和連字號；沒填時用今天的日期，例如 {{ taipeiDay() }}。輸入 guide-2026 會放在 /pages/guide-2026；開頭加上 /（例如 /guide-2026）會直接放在網站第一層。
         <template v-if="parsed">頁面網址：{{ pagePath(parsed) }}</template>
         <template v-if="existing && parsed && pagePath(parsed) !== pagePath(existing)">。修改網址後，頁首選單會跟著更新，但其他內容裡連到舊網址的連結不會改。</template>
       </small>
