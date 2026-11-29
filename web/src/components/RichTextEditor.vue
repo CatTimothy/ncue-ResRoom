@@ -2,11 +2,15 @@
 // 像文書處理器的文字編輯器：直接看到排版後的樣子，存檔仍是 Markdown（格式見 ../richText.js）
 import { EditorContent, useEditor } from '@tiptap/vue-3';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { useDropdown } from '../composables/useDropdown.js';
 import { can, uploadContentImage, uploadDocuments } from '../lib/api.js';
 import { embedFromInput } from '../shared/embed.js';
 import { DOCUMENT_ACCEPT, parseDocumentName } from '../shared/format.js';
-import { richTextExtensions } from '../lib/richText.js';
+import { markdownToContent, richTextExtensions } from '../lib/richText.js';
 import { isExtensionEnabled } from '../lib/siteConfig.js';
+import DocumentPicker from '../extensions/documents/DocumentPicker.vue';
+import { documentNode } from '../extensions/documents/PdfDocument.js';
+import PdfDocumentView from '../extensions/documents/PdfDocumentView.vue';
 
 const props = defineProps({
   modelValue: { type: String, required: true },
@@ -16,8 +20,11 @@ const props = defineProps({
 });
 const emit = defineEmits(['update:modelValue', 'error']);
 
-const canUploadDocuments = can('MANAGE_DOCUMENTS') && isExtensionEnabled('DOCUMENTS');
+const documentsEnabled = isExtensionEnabled('DOCUMENTS');
+const canUploadDocuments = can('MANAGE_DOCUMENTS') && documentsEnabled;
 const fileInput = ref(null);
+const documentPicker = ref(null);
+const { open: documentMenuOpen, toggle: toggleDocumentMenu, close: closeDocumentMenu } = useDropdown('documentMenu');
 const documentInput = ref(null);
 const uploading = ref(0);
 /** 還在上傳的拖放位置；上傳期間內容可能改變，位置要跟著移動 */
@@ -28,10 +35,9 @@ let lastValue = props.modelValue;
 const isImage = (file) => file.type.startsWith('image/');
 
 const editor = useEditor({
-  content: props.modelValue,
-  contentType: 'markdown',
+  content: markdownToContent(props.modelValue),
   editable: !props.disabled,
-  extensions: richTextExtensions(),
+  extensions: richTextExtensions({ pdfView: PdfDocumentView }),
   editorProps: {
     attributes: {
       class: 'article__body rich-text__content',
@@ -70,7 +76,7 @@ const editor = useEditor({
 watch(() => props.modelValue, (value) => {
   if (!editor.value || value === lastValue) return;
   lastValue = value;
-  editor.value.commands.setContent(value, { contentType: 'markdown', emitUpdate: false });
+  editor.value.commands.setContent(markdownToContent(value), { emitUpdate: false });
 });
 watch(() => props.disabled, (disabled) => editor.value?.setEditable(!disabled));
 onBeforeUnmount(() => pendingDrops.clear());
@@ -90,9 +96,9 @@ async function uploadAll(files, send) {
 const imageNodes = async (files) => (await uploadAll(files, (list) => Promise.allSettled(list.map(uploadContentImage))))
   .map(({ url, name }) => ({ type: 'paragraph', content: [{ type: 'image', attrs: { src: url, alt: name } }] }));
 
-/** 透過文件 API 上傳，所以也會列在「文件下載」頁；內容裡插入下載連結，一份一段 */
+/** 透過文件 API 上傳，所以也會列在「文件下載」頁；內容裡插入下載連結，一份一段。PDF 預設顯示預覽 */
 const documentNodes = async (files) => (await uploadAll(files, (list) => uploadDocuments(list.map((file) => ({ file, ...parseDocumentName(file.name) })))))
-  .map(({ title, url }) => ({ type: 'paragraph', content: [{ type: 'text', text: title, marks: [{ type: 'link', attrs: { href: url } }] }] }));
+  .map((doc) => documentNode(doc));
 
 /** 上傳圖片與文件，插在 pos（上傳期間內容改變時跟著移動） */
 async function insertFiles(files, pos) {
@@ -136,12 +142,21 @@ function editLink() {
   }
 }
 
+/** 選單的項目：先收起選單再執行 */
+function choose(action) {
+  closeDocumentMenu();
+  action();
+}
+
+/** 視窗按「插入」：放在游標位置 */
+const insertNode = (node) => exec((c) => c.insertContent(node));
+
 /** 嵌入 YouTube 影片或 Google 地圖：可貼網址或嵌入程式碼 */
 function insertEmbed() {
   const input = window.prompt('貼上 YouTube 影片網址，或 Google 地圖「分享 → 嵌入地圖」的程式碼');
   if (!input?.trim()) return;
   try {
-    exec((c) => c.insertEmbed(embedFromInput(input)));
+    insertNode({ type: 'embed', attrs: embedFromInput(input) });
   } catch (error) {
     emit('error', error.message);
   }
@@ -234,10 +249,17 @@ const TABLE_TOOLS = [
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="m21 16-5-5L5 20" /></svg>
           圖片
         </button>
-        <button v-if="canUploadDocuments" type="button" class="rich-text__button rich-text__button--text" :disabled="disabled" @click="documentInput.click()">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6M8 13h8M8 17h5" /></svg>
-          文件
-        </button>
+        <div v-if="documentsEnabled" ref="documentMenu" class="dropdown">
+          <button type="button" class="rich-text__button rich-text__button--text" aria-haspopup="menu" aria-controls="rich-text-document-menu" :aria-expanded="documentMenuOpen" :disabled="disabled" @click="toggleDocumentMenu">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6M8 13h8M8 17h5" /></svg>
+            文件
+            <svg class="icon icon--small" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </button>
+          <ul v-show="documentMenuOpen" id="rich-text-document-menu" class="dropdown__menu rich-text__menu" aria-label="文件">
+            <li><button type="button" @click="choose(() => documentPicker.open())">選擇已有的</button></li>
+            <li v-if="canUploadDocuments"><button type="button" @click="choose(() => documentInput.click())">上傳</button></li>
+          </ul>
+        </div>
         <button type="button" class="rich-text__button rich-text__button--text" :disabled="disabled || inTable" @click="exec((c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }))">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M3 15h18M9 4v16M15 4v16" /></svg>
           表格
@@ -257,6 +279,7 @@ const TABLE_TOOLS = [
 
     <EditorContent :editor="editor" class="rich-text__body" />
 
+    <DocumentPicker v-if="documentsEnabled" ref="documentPicker" @insert="insertNode" />
     <input ref="fileInput" type="file" accept="image/*" multiple hidden @change="onFilesPicked($event, true)" />
     <input ref="documentInput" type="file" :accept="DOCUMENT_ACCEPT" multiple hidden @change="onFilesPicked($event, false)" />
     <p class="rich-text__status" role="status">

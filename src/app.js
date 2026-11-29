@@ -30,12 +30,12 @@ export async function createApp({ databaseUrl, dataDir, publicDir = null, produc
   const serveSeo = createSeoHandler({ noscript, siteUrl });
 
   async function handle(req, res) {
-    const { pathname } = new URL(req.url, 'http://localhost');
+    const { pathname, searchParams } = new URL(req.url, 'http://localhost');
     // 輸出與匯入的檔案很大，自己檢查權限與來源，不經過一般請求的大小限制
     if (pathname === SITE_DATA_PATH) return siteData(req, res);
     if (pathname === STATIC_SITE_PATH) return staticSite(req, res);
     if (req.method === 'GET' || req.method === 'HEAD') {
-      const file = fileFromPath(pathname);
+      const file = fileFromPath(pathname, searchParams);
       if (file) return serveFile(res, file);
       if (pathname === '/favicon.png' && await serveFile.favicon(res)) return undefined;
       if (await serveSeo(req, res, pathname)) return undefined;

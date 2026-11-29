@@ -1,11 +1,14 @@
 // 文字編輯器（RichTextEditor.vue）的內容格式：畫面上像文書處理器，存檔仍是 Markdown。
 // 只用 Markdown 寫得出來、網站也會顯示的格式（src/lib/content.js 會清掉大部分內嵌 HTML，所以沒有底線、顏色）
-// 例外是嵌入影片與地圖：存成一行 <iframe>，網站只顯示 ../shared/embed.js 允許的網址
+// 例外是嵌入的網頁（影片、地圖等）：存成一行 <iframe>，網站只顯示 https 網址
+// PDF 文件是自成一段的連結，網站預設會顯示預覽（文件下載擴充功能，見 ../extensions/documents/pdf.js）
 import { Node } from '@tiptap/core';
 import { Markdown, MarkdownManager } from '@tiptap/markdown';
 import Image from '@tiptap/extension-image';
 import { TableKit } from '@tiptap/extension-table';
 import StarterKit from '@tiptap/starter-kit';
+import { VueNodeViewRenderer } from '@tiptap/vue-3';
+import { PdfDocument, withPdfDocuments } from '../extensions/documents/PdfDocument.js';
 import { parseIframeAttributes } from '../shared/embed.js';
 
 /** 和網站顯示一致：單一換行也會換行（src/lib/content.js 的 breaks） */
@@ -14,7 +17,7 @@ export const MARKED_OPTIONS = { breaks: true, gfm: true };
 const IFRAME_ATTRIBUTES = ['src', 'title', 'width', 'height', 'allow', 'allowfullscreen'];
 const escapeAttribute = (value) => String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
-/** 嵌入的影片或地圖：自成一段的 <iframe ...></iframe> */
+/** 嵌入的網頁（影片、地圖等）：自成一段的 <iframe ...></iframe> */
 export const Embed = Node.create({
   name: 'embed',
   group: 'block',
@@ -49,12 +52,10 @@ export const Embed = Node.create({
     });
     return `<iframe${attrs.join('')}></iframe>`;
   },
-  addCommands() {
-    return { insertEmbed: (attrs) => ({ commands }) => commands.insertContent({ type: this.name, attrs }) };
-  },
 });
 
-export const richTextExtensions = () => [
+/** pdfView：編輯畫面顯示 PDF 的 Vue 元件；不提供時（測試）只處理內容格式 */
+export const richTextExtensions = ({ pdfView } = {}) => [
   StarterKit.configure({
     underline: false,
     heading: { levels: [1, 2, 3, 4] },
@@ -65,11 +66,14 @@ export const richTextExtensions = () => [
   Image.configure({ inline: true }),
   TableKit.configure({ table: { resizable: false } }),
   Embed,
+  pdfView ? PdfDocument.extend({ addNodeView: () => VueNodeViewRenderer(pdfView) }) : PdfDocument,
   Markdown.configure({ markedOptions: MARKED_OPTIONS }),
 ];
 
+const manager = new MarkdownManager({ extensions: richTextExtensions(), markedOptions: MARKED_OPTIONS });
+
+/** Markdown → 編輯器的內容（JSON），PDF 連結換成 pdfDocument */
+export const markdownToContent = (markdown) => withPdfDocuments(manager.parse(markdown));
+
 /** 不開編輯器也能轉換（測試用）：Markdown 讀進來再寫回去 */
-export function roundTrip(markdown) {
-  const manager = new MarkdownManager({ extensions: richTextExtensions(), markedOptions: MARKED_OPTIONS });
-  return manager.serialize(manager.parse(markdown));
-}
+export const roundTrip = (markdown) => manager.serialize(markdownToContent(markdown));

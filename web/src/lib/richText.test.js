@@ -42,3 +42,15 @@ test('嵌入的影片與地圖存成 <iframe> 後顯示不變', () => {
   samePage(source);
   assert.match(roundTrip(source), /<iframe src="https:\/\/www\.youtube\.com\/embed\/abc\?start=5&amp;rel=0" title="影片" allow="encrypted-media" allowfullscreen><\/iframe>/);
 });
+
+test('PDF 文件預設預覽，不預覽的存成標題 "不預覽"；存檔後顯示不變', () => {
+  const pdf = '/files/0e2a6c1e-1111-4222-8333-444455556666.pdf';
+  const source = [`[報名表](${pdf})`, '', `[簡章](${pdf} "不預覽")`, '', `- [清單裡](${pdf})`, '', `> [引言裡](${pdf})`, '', `前面有字 [連結](${pdf})`].join('\n');
+  samePage(source);
+  const html = renderPage({ format: 'MARKDOWN', source });
+  assert.equal(html.match(/<iframe/g).length, 1);
+  assert.ok(html.includes(`<iframe src="${pdf}?inline" title="報名表"`));
+  assert.ok(html.includes(`<p><a href="${pdf}">簡章</a></p>`));
+  assert.ok(!html.includes('不預覽'));
+  assert.equal(roundTrip(source), source);
+});

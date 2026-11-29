@@ -3,12 +3,15 @@ import { stat } from 'node:fs/promises';
 import { pipeline } from 'node:stream';
 import { respond } from './respond.js';
 
-/** 從網址路徑判斷要提供的檔案；不是檔案路徑時回傳 null */
-export function fileFromPath(pathname) {
+/**
+ * 從網址路徑判斷要提供的檔案；不是檔案路徑時回傳 null。
+ * 原始檔加上 ?inline 時（內文的 PDF 預覽），PDF 文件改在瀏覽器裡開啟
+ */
+export function fileFromPath(pathname, searchParams = new URLSearchParams()) {
   const display = /^\/files\/display\/([0-9a-f-]{36})\.webp$/.exec(pathname);
   if (display) return { displayId: display[1] };
   const original = /^\/files\/([0-9a-f-]{36}\.[a-z0-9]+)$/.exec(pathname);
-  return original && { storedName: original[1] };
+  return original && { storedName: original[1], inline: searchParams.has('inline') };
 }
 
 export function createFileHandler({ db, storage }) {
@@ -40,23 +43,29 @@ export function createFileHandler({ db, storage }) {
     return send(res, path, { 'Content-Type': 'image/webp', 'Cache-Control': 'public, max-age=3600', ...headers });
   }
 
-  /** 原始檔一律下載，不留在瀏覽器快取佔空間 */
-  async function serveOriginal(res, storedName) {
+  /**
+   * 原始檔一律下載，不留在瀏覽器快取佔空間。
+   * 例外是內文的 PDF 預覽（?inline）：在瀏覽器內建的 PDF 檢視器開啟，快取 1 小時，不用每次看頁面都重新下載
+   */
+  async function serveOriginal(res, storedName, inline) {
     const row = await db.prepare(`
       SELECT COALESCE(filename, stored_name) AS filename FROM photos WHERE stored_name = $1
       UNION ALL
       SELECT filename FROM documents WHERE stored_name = $1
     `).get(storedName);
     if (!row) return respond(res, 404, 'Not found');
+    const pdf = inline && storedName.endsWith('.pdf');
     return send(res, storage.pathOf(storedName), {
-      'Content-Type': 'application/octet-stream',
-      'Cache-Control': 'no-store',
-      'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(row.filename)}`,
+      'Content-Type': pdf ? 'application/pdf' : 'application/octet-stream',
+      'Cache-Control': pdf ? 'private, max-age=3600' : 'no-store',
+      'Content-Disposition': `${pdf ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(row.filename)}`,
+      // 預覽要能放在網站自己的頁面裡
+      ...(pdf && { 'Content-Security-Policy': "default-src 'none'; frame-ancestors 'self'" }),
     });
   }
 
-  function serveFile(res, { displayId, storedName }) {
-    return displayId ? serveDisplay(res, displayId) : serveOriginal(res, storedName);
+  function serveFile(res, { displayId, storedName, inline }) {
+    return displayId ? serveDisplay(res, displayId) : serveOriginal(res, storedName, inline);
   }
 
   /**

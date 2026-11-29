@@ -1306,6 +1306,16 @@ test('documents download with their original name', async () => {
     `attachment; filename*=UTF-8''${encodeURIComponent('伴讀 申請表.doc')}`,
   );
 
+  // ?inline 只讓 PDF 在瀏覽器裡開啟，其他文件仍然下載
+  assert.equal((await fetch(`${app.base}${doc.url}?inline`)).headers.get('content-type'), 'application/octet-stream');
+  const pdf = (await uploadJson(UPLOAD_DOCUMENT, { title: '簡章' }, '%PDF-1.4', '簡章.pdf')).data.uploadDocument;
+  const inline = await fetch(`${app.base}${pdf.url}?inline`);
+  assert.equal(inline.headers.get('content-type'), 'application/pdf');
+  assert.match(inline.headers.get('content-disposition'), /^inline;/);
+  assert.match(inline.headers.get('content-security-policy'), /frame-ancestors 'self'/);
+  assert.equal((await fetch(app.base + pdf.url)).headers.get('content-type'), 'application/octet-stream');
+  await gql('mutation ($id: ID!) { deleteDocument(id: $id) }', { id: pdf.id });
+
   const count = uploadsCount();
   const bad = await uploadJson(UPLOAD_DOCUMENT, { title: 'x' }, 'x', 'a.exe');
   assert.match(bad.errors[0].message, /不支援/);
