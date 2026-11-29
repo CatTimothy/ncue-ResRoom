@@ -246,6 +246,8 @@ curl http://localhost:4000/graphql -b cookies.txt -F "operations=<operations.jso
 
 Markdown 最外層自成一段、只有一個站內 PDF 連結的段落（例如 `[簡章](/files/….pdf)`）會用瀏覽器內建的 PDF 檢視器顯示預覽（`/files/….pdf?inline`），下方保留下載連結；連結標題寫 `"不預覽"` 時只顯示連結。文字編輯器裡可以按「取消預覽」切換，規則在 `web/src/extensions/documents/pdf.js`。文字編輯器的「文件」選單可以選擇已上傳的文件，或上傳新的文件。
 
+HTML 格式的頁面在網站上放在 sandbox 的 iframe 裡顯示（`document` 欄位）：保留 `<style>` 與 `style` 屬性、不執行程式碼，樣式不會影響網站其他部分。編輯畫面可以上傳 `.html` 檔並即時預覽。靜態網站與 `<noscript>` 頁面仍使用 `html` 欄位。
+
 ## 上傳限制
 
 | 類型 | 格式 | 上限 |

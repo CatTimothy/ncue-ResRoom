@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { can, deletePage, fetchPage, fetchPageSource, savePage } from '../lib/api.js';
 import { replaceImageAlt } from '../lib/articleSegments.js';
 import ArticleBody from '../components/ArticleBody.vue';
+import HtmlFrame from '../components/HtmlFrame.vue';
 import ItemStatus from '../components/ItemStatus.vue';
 import PageEditor from '../components/PageEditor.vue';
 import { rocDateTimeText } from '../shared/format.js';
@@ -85,8 +86,10 @@ const remove = () => confirmDelete(
         </template>
       </ItemStatus>
 
+      <!-- HTML 頁面有自己的樣式，放在 iframe 裡 -->
+      <HtmlFrame v-if="status === 'ready' && item.document" class="article" :html="item.document" :title="item.title" />
       <ArticleBody
-        v-if="status === 'ready'"
+        v-else-if="status === 'ready'"
         class="article"
         :html="item.html"
         :save-image-alt="can('MANAGE_PAGES') && item.format === 'MARKDOWN' ? saveImageAlt : null"

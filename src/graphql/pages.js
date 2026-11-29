@@ -1,6 +1,6 @@
 import { pagePath, RESERVED_SLUGS } from '../../web/src/shared/navigation.js';
 import { extname } from 'node:path';
-import { renderPage } from '../lib/content.js';
+import { renderPage, renderPageDocument } from '../lib/content.js';
 import { fail } from '../lib/errors.js';
 import { requirePermission, withPermission } from '../lib/guards.js';
 
@@ -17,6 +17,8 @@ export const pagesTypeDefs = /* GraphQL */ `
     source: String!
     "已轉換並消毒，可直接顯示"
     html: String!
+    "HTML 格式的頁面：保留樣式的整份網頁，移除程式碼。只能放在 sandbox（不含 allow-scripts）的 iframe 裡顯示；Markdown 頁面為 null"
+    document: String
     createdAt: String!
     updatedAt: String!
     "最後編輯的帳號的顯示名稱；不知道是誰，或對方沒有設定顯示名稱時為 null"
@@ -100,6 +102,7 @@ export function createPagesResolvers({ db }) {
     Page: {
       path: pagePath,
       html: renderPage,
+      document: renderPageDocument,
       // 只公開顯示名稱，不公開登入用的帳號
       async updatedBy(page) {
         if (!page.updatedBy) return null;

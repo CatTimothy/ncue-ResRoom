@@ -570,6 +570,28 @@ h2 {
   cursor: pointer;
 }
 
+/* HTML 頁面（HtmlFrame.vue）：iframe 的高度由內容決定；編輯時的預覽太長就捲動 */
+.html-frame {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+}
+
+.html-editor__head {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+}
+
+.html-editor__preview {
+  max-height: 40rem;
+  border: 1px dashed var(--line);
+  border-radius: 0.5rem;
+}
+
 .html-input {
   width: 100%;
   min-height: 21rem;

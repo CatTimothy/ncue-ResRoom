@@ -238,7 +238,7 @@ export const deletePhoto = deleter('deletePhoto', '照片已刪除');
 
 // 頁面
 export const fetchPages = () => query('{ pages { slug title root createdAt updatedAt } }');
-export const fetchPage = (slug) => query('query ($slug: String!) { page(slug: $slug) { slug root title format html updatedAt updatedBy } }', { slug });
+export const fetchPage = (slug) => query('query ($slug: String!) { page(slug: $slug) { slug root title format html document updatedAt updatedBy } }', { slug });
 export const fetchPageSource = (slug) => query('query ($slug: String!) { page(slug: $slug) { slug root title format source } }', { slug });
 
 /**

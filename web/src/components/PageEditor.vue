@@ -1,10 +1,11 @@
 <script setup>
-import { computed, defineAsyncComponent, ref } from 'vue';
+import { computed, defineAsyncComponent, ref, useId, useTemplateRef } from 'vue';
 import { fetchPageSource, savePage } from '../lib/api.js';
 import { pagePath, parsePageUrl, RESERVED_SLUGS } from '../shared/navigation.js';
 import { useLeaveGuard } from '../composables/useEditMode.js';
 import { useEditor } from '../composables/useEditor.js';
 import EditorForm from './EditorForm.vue';
+import HtmlFrame from './HtmlFrame.vue';
 
 const RichTextEditor = defineAsyncComponent(() => import('./RichTextEditor.vue'));
 
@@ -31,6 +32,17 @@ const existingSlug = computed(() => existing.value?.slug ?? null);
 const parsed = computed(() => parsePageUrl(form.url));
 
 useLeaveGuard(changed);
+
+const htmlInputId = useId();
+const htmlFile = useTemplateRef('htmlFile');
+
+/** 讀入 .html 檔的內容；已有內容時先確認，避免蓋掉 */
+async function onHtmlPicked(event) {
+  const [file] = event.target.files;
+  event.target.value = '';
+  if (!file || (form.content.trim() && !window.confirm(`用「${file.name}」的內容取代目前的 HTML 嗎？`))) return;
+  form.content = await file.text();
+}
 
 if (props.slug) {
   load(async () => {
@@ -96,10 +108,19 @@ const submit = () => run(async () => {
       <span>內容</span>
       <RichTextEditor v-model="form.content" :disabled="loading" label="內容" @error="error = $event" />
     </div>
-    <label v-else class="field">
-      <span>內容（HTML）</span>
-      <textarea v-model="form.content" class="html-input" rows="20" spellcheck="false" :disabled="loading"></textarea>
-      <small>會移除 &lt;script&gt;、&lt;style&gt;、style 屬性與事件屬性；&lt;iframe&gt; 只接受 YouTube 和 Google 地圖。切換格式不會轉換已輸入的內容。</small>
-    </label>
+    <div v-else class="field">
+      <div class="html-editor__head">
+        <label :for="htmlInputId">內容（HTML）</label>
+        <button type="button" class="button button--small button--quiet" :disabled="loading" @click="htmlFile.click()">上傳 .html 檔</button>
+        <input ref="htmlFile" type="file" accept=".html,.htm" hidden @change="onHtmlPicked" />
+      </div>
+      <textarea :id="htmlInputId" v-model="form.content" class="html-input" rows="20" spellcheck="false" :disabled="loading"></textarea>
+      <small>
+        可以貼上整份網頁（含 &lt;style&gt;），網站會放在獨立的框裡顯示，樣式不會影響網站其他部分。
+        &lt;script&gt; 與事件屬性不會執行。切換格式不會轉換已輸入的內容。
+      </small>
+      <span>預覽</span>
+      <HtmlFrame class="html-editor__preview" :html="form.content" :title="`${form.title || '頁面'}的預覽`" />
+    </div>
   </EditorForm>
 </template>

@@ -43,6 +43,30 @@ export function renderPage({ format, source }) {
   return sanitizeHtml(format === 'MARKDOWN' ? parsePage(source) : source, PAGE_OPTIONS);
 }
 
+/** 事件屬性與 javascript: 等網址，iframe 的 sandbox 本來就不會執行，這裡再移除一次 */
+const UNSAFE_URL = /^\s*(?:javascript|vbscript|data:text\/html)/i;
+const DOCUMENT_OPTIONS = {
+  allowedTags: false,
+  allowedAttributes: false,
+  allowVulnerableTags: true,
+  exclusiveFilter: (frame) => ['script', 'noscript', 'object', 'embed', 'base'].includes(frame.tag)
+    || (frame.tag === 'meta' && /refresh/i.test(frame.attribs['http-equiv'] ?? '')),
+  transformTags: {
+    '*': (tagName, attribs) => ({
+      tagName,
+      attribs: Object.fromEntries(Object.entries(attribs).filter(([name, value]) => !/^on/i.test(name) && !UNSAFE_URL.test(value))),
+    }),
+  },
+};
+
+/**
+ * HTML 格式的頁面放在 iframe 裡顯示的整份網頁：保留 <style> 與 style 屬性，移除程式碼。
+ * 網站用 sandbox（不含 allow-scripts）的 iframe 顯示，見 web/src/components/HtmlFrame.vue
+ */
+export function renderPageDocument({ format, source }) {
+  return format === 'HTML' ? sanitizeHtml(source, DOCUMENT_OPTIONS) : null;
+}
+
 export function renderAnnouncement({ content }) {
   return sanitizeHtml(markdownOnly.parse(content), ANNOUNCEMENT_OPTIONS);
 }
