@@ -1676,9 +1676,8 @@ h2 {
   background: var(--background);
 }
 
-/* 訪客不能切換：展開的固定展開，收起的只留下載連結 */
-[data-documents-preview-toggle='false'] .article__body .doc-preview summary,
-[data-documents-preview-toggle='false'] .article__body .doc-preview details:not([open]) {
+/* 關閉預覽功能：只留下載連結，收起的預覽也不會載入 */
+[data-documents-preview='false'] .article__body .doc-preview details {
   display: none;
 }
 

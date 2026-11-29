@@ -244,7 +244,7 @@ curl http://localhost:4000/graphql -b cookies.txt -F "operations=<operations.jso
 
 前端顯示時請用 `html` 欄位。頁面會移除 `<script>`、`<style>`、`style` 屬性與事件屬性；`<iframe>` 只保留 https 網址和站內 PDF 的預覽。文字編輯器的「嵌入」選單可以嵌入影片（YouTube）、文件，或用網址、`<iframe>` 程式碼嵌入其他網頁（例如 Google 地圖），存成 Markdown 裡獨立一行的 `<iframe>`。
 
-Markdown 最外層自成一段、只有一個站內 PDF 或 Word（.doc、.docx）連結的段落（例如 `[簡章](/files/….pdf)`）會用瀏覽器內建的 PDF 檢視器顯示預覽（`/files/….pdf?inline`），上方保留下載連結，訪客可以按「預覽」展開或收起。連結標題寫 `"不預覽"` 時預設收起；文字編輯器裡可以按「取消預覽」切換，規則在 `web/src/extensions/documents/preview.js`。Word 文件第一次預覽時由伺服器用 LibreOffice 轉成 PDF，存在 `DATA_DIR/previews`（不需備份）；伺服器要安裝 LibreOffice，不在預設位置時用環境變數 `SOFFICE_PATH` 指定 `soffice` 的路徑，沒有安裝時預覽框會顯示「無法預覽」。「擴充功能」頁的「文件下載」可以設定訪客能否切換預覽與預覽的高度。文字編輯器的「文件」選單可以選擇已上傳的文件，或上傳新的文件。
+Markdown 最外層自成一段、只有一個站內 PDF 或 Word（.doc、.docx）連結的段落（例如 `[簡章](/files/….pdf)`）會用瀏覽器內建的 PDF 檢視器顯示預覽（`/files/….pdf?inline`），上方保留下載連結，訪客可以按「預覽」展開或收起。連結標題寫 `"不預覽"` 時預設收起；文字編輯器裡可以按「取消預覽」切換，規則在 `web/src/extensions/documents/preview.js`。Word 文件第一次預覽時由伺服器用 LibreOffice 轉成 PDF，存在 `DATA_DIR/previews`（不需備份）；伺服器要安裝 LibreOffice，不在預設位置時用環境變數 `SOFFICE_PATH` 指定 `soffice` 的路徑，沒有安裝時預覽框會顯示「無法預覽」。「擴充功能」頁的「文件下載」可以關閉預覽功能（只顯示下載連結），或調整預覽的高度。文字編輯器的「文件」選單可以選擇已上傳的文件，或上傳新的文件。
 
 HTML 格式的頁面在網站上放在 sandbox 的 iframe 裡顯示（`document` 欄位）：保留 `<style>` 與 `style` 屬性、不執行程式碼，樣式不會影響網站其他部分。編輯畫面可以上傳 `.html` 檔並即時預覽。靜態網站與 `<noscript>` 頁面仍使用 `html` 欄位。
 
