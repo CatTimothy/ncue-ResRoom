@@ -1,0 +1,48 @@
+# 測試與建置。也由 release.yml 呼叫。
+# 這裡會執行 npm 套件的程式，所以權杖只能讀取，也不能使用任何 secret
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      # 只安裝 package-lock.json 記錄的版本，不執行套件的安裝程式
+      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts
+        working-directory: web
+      - name: 檢查套件的簽章
+        run: |
+          npm audit signatures
+          npm --prefix web audit signatures
+      - run: npm run extensions:sync -- --check
+      - run: npm run build
+      - name: 啟動 runner 內建的 PostgreSQL
+        run: |
+          sudo systemctl start postgresql
+          sudo -u postgres psql -c "CREATE ROLE ci SUPERUSER LOGIN PASSWORD 'ci'"
+      - run: npm test
+        env:
+          TEST_DATABASE_URL: postgres://ci:ci@localhost:5432/postgres
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: public
+          path: public
+          if-no-files-found: error
+          retention-days: 7

@@ -155,4 +155,5 @@ vite.config.ts.timestamp-*
 
 # =================
 # Site Private
+.update/
 data/

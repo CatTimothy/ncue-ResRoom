@@ -309,6 +309,10 @@ npm run extensions:new -- event-signup --label 活動報名
 
 檔案結構、每個欄位、GraphQL 與靜態頁面的寫法見 [擴充功能開發說明](docs/extensions.md)。
 
+## 發布與更新
+
+推送 `v1.2.3` 標籤時，GitHub Actions 會測試、建置、用 GPG 簽章並發布。網站主機用 `npm run update` 檢查簽章並更新，也可以排程自動執行。設定方式見 [發布與自動更新](docs/release.md)。
+
 ## 授權
 
 [MIT](LICENSE)

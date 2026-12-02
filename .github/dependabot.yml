@@ -1,0 +1,18 @@
+# 每週檢查更新並開 PR，由 CI 測試後再由人合併。新版本發布滿 7 天才更新，避開剛被植入惡意程式的版本（安全性更新不受限制）
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+  - package-ecosystem: npm
+    directories: [/, /web]
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
