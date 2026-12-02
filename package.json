@@ -22,13 +22,13 @@
     "extensions:sync": "node src/scripts/extensions.js sync"
   },
   "dependencies": {
-    "graphql": "^17.0.2",
-    "marked": "^18.1.3",
+    "graphql": "^17.1.0",
+    "marked": "^18.3.0",
     "pg": "^8.23.1",
-    "sanitize-html": "^2.18.1",
+    "sanitize-html": "^2.18.2",
     "sharp": "^0.35.5"
   },
   "devDependencies": {
-    "graphql-yoga": "^6.0.1"
+    "graphql-yoga": "^6.1.1"
   }
 }
