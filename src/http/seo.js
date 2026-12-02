@@ -2,6 +2,7 @@
 // - 每頁 <head> 的描述、canonical、Open Graph、JSON-LD 結構化資料（headTags，由 src/http/static.js 放進 index.html）
 // - /sitemap.xml、/robots.txt
 // - /llms.txt（網站摘要與連結）、/llms-full.txt（所有頁面與公告的全文），給 AI 工具讀取，格式見 https://llmstxt.org/
+import { AI_CRAWLERS } from '../../web/src/shared/aiCrawlers.js';
 
 const escapeXml = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -99,7 +100,7 @@ export function headTags(page, site, origin) {
     page.type === 'article' ? meta('property', 'article:published_time', page.published) : '',
     page.type === 'article' ? meta('property', 'article:modified_time', page.modified) : '',
     meta('name', 'twitter:card', page.image ? 'summary_large_image' : 'summary'),
-    `<link rel="alternate" type="text/plain" title="給 AI 讀取的網站摘要" href="${origin}/llms.txt" />`,
+    site.serveLlmsTxt ? `<link rel="alternate" type="text/plain" title="給 AI 讀取的網站摘要" href="${origin}/llms.txt" />` : '',
     ...structuredData(page, site, origin).map(jsonScript),
   ].filter(Boolean).join('\n    ');
 }
@@ -107,13 +108,32 @@ export function headTags(page, site, origin) {
 /** 不給搜尋引擎收錄的路徑：管理畫面與 API */
 const DISALLOW = ['/settings', '/login', '/graphql', '/site-data', '/static-site'];
 
-const robotsTxt = (origin) => [
+/** 內容可以怎麼使用（網站設定的「搜尋引擎與 AI」），不表態的不列出；格式見 https://contentsignals.org/ */
+function contentSignalLines({ contentSignals }) {
+  const signals = Object.entries(contentSignals).filter(([, value]) => value !== 'UNSET');
+  return signals.length ? [`Content-Signal: ${signals.map(([name, value]) => `${name}=${value.toLowerCase()}`).join(', ')}`] : [];
+}
+
+const robotsTxt = ({ site }, origin) => [
+  '# Content-Signal: how this content may be used after it is accessed (yes = allowed, no = not allowed, not listed = no preference).',
+  '# search: search indexing and results; ai-input: input to AI models (e.g. RAG, grounding); ai-train: training or fine-tuning AI models.',
+  '# See https://contentsignals.org/',
+  '',
+  // robots.txt 沒有指向 llms.txt 的標準欄位，用註解說明
+  ...(site.serveLlmsTxt ? [
+    '# For AI tools and LLMs:',
+    `# Site summary: ${origin}/llms.txt`,
+    `# Full content: ${origin}/llms-full.txt`,
+    '',
+  ] : []),
   'User-agent: *',
+  ...contentSignalLines(site),
   'Allow: /',
   ...DISALLOW.map((path) => `Disallow: ${path}`),
   // /pages 是所有頁面的管理清單，底下的 /pages/<網址> 是內容，要收錄
   'Disallow: /pages$',
   '',
+  ...(site.blockAiCrawlers ? [...AI_CRAWLERS.map((name) => `User-agent: ${name}`), 'Disallow: /', ''] : []),
   `Sitemap: ${origin}/sitemap.xml`,
   '',
 ].join('\n');
@@ -197,7 +217,7 @@ function llmsFullTxt(snapshot, origin) {
 }
 
 const FILES = {
-  '/robots.txt': ['text/plain; charset=utf-8', (snapshot, origin) => robotsTxt(origin)],
+  '/robots.txt': ['text/plain; charset=utf-8', robotsTxt],
   '/sitemap.xml': ['application/xml; charset=utf-8', sitemapXml],
   '/llms.txt': ['text/plain; charset=utf-8', llmsTxt],
   '/llms-full.txt': ['text/plain; charset=utf-8', llmsFullTxt],
@@ -213,6 +233,11 @@ export function createSeoHandler({ noscript, siteUrl }) {
     if (!snapshot) {
       res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8', 'Retry-After': '10' });
       res.end('Service unavailable');
+      return true;
+    }
+    if (pathname.startsWith('/llms') && !snapshot.site.serveLlmsTxt) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Not found');
       return true;
     }
     const body = render(snapshot, originOf(req, siteUrl));

@@ -306,7 +306,7 @@ test('users never expose the password hash', async () => {
   assert.deepEqual(columns.map((c) => c.columnName), ['username', 'password_hash', 'permissions', 'display_name']);
 });
 
-const SAVE_CONFIG_FROM_CURRENT = 'mutation { saveSiteConfig(input: { siteTitle: "t", logoText: "", campusAlt: "a", heroPrefix: "", heroTitle: "t", heroText: "", footerTitle: "標題", phone: "bad", extension: "", hours: "", teachers: [], defaultTheme: SYSTEM, lightTheme: {}, darkTheme: {} }) { phone } }';
+const SAVE_CONFIG_FROM_CURRENT = 'mutation { saveSiteConfig(input: { siteTitle: "t", logoText: "", campusAlt: "a", heroPrefix: "", heroTitle: "t", heroText: "", footerTitle: "標題", phone: "bad", extension: "", hours: "", teachers: [], defaultTheme: SYSTEM, lightTheme: {}, darkTheme: {}, signalSearch: YES, signalAiInput: YES, signalAiTrain: YES, serveLlmsTxt: true, blockAiCrawlers: false }) { phone } }';
 const CREATE_USER = 'mutation ($u: String!, $p: String!, $r: [Permission!]!) { createUser(username: $u, password: $p, permissions: $r) { username permissions } }';
 const SET_PERMISSIONS = 'mutation ($u: String!, $r: [Permission!]!) { setUserPermissions(username: $u, permissions: $r) { username permissions } }';
 const CHANGE_PASSWORD = 'mutation ($c: String!, $n: String!) { changePassword(currentPassword: $c, newPassword: $n) }';
@@ -761,7 +761,8 @@ test('pages reject bad input', async () => {
 
 const CONFIG_FIELDS = `siteTitle logoText faviconUrl logoUrl campusUrl campusAlt heroPrefix heroTitle heroText
   footerTitle phone extension hours teachers { name email extension }
-  defaultTheme lightTheme { background surface text primary accent } darkTheme { background surface text primary accent }`;
+  defaultTheme lightTheme { background surface text primary accent } darkTheme { background surface text primary accent }
+  signalSearch signalAiInput signalAiTrain serveLlmsTxt blockAiCrawlers`;
 const CONFIG_QUERY = `{ siteConfig { ${CONFIG_FIELDS} } }`;
 const SAVE_CONFIG = `mutation ($input: SiteConfigInput!) { saveSiteConfig(input: $input) { ${CONFIG_FIELDS} } }`;
 const NO_COLORS = { background: null, surface: null, text: null, primary: null, accent: null };
@@ -783,6 +784,11 @@ const CONFIG = {
   defaultTheme: 'SYSTEM',
   lightTheme: NO_COLORS,
   darkTheme: NO_COLORS,
+  signalSearch: 'YES',
+  signalAiInput: 'YES',
+  signalAiTrain: 'YES',
+  serveLlmsTxt: true,
+  blockAiCrawlers: false,
 };
 
 test('site config starts with the demo content and only logged-in users can edit it', async () => {
@@ -804,6 +810,11 @@ test('site config starts with the demo content and only logged-in users can edit
     defaultTheme: 'SYSTEM',
     lightTheme: NO_COLORS,
     darkTheme: NO_COLORS,
+    signalSearch: 'YES',
+    signalAiInput: 'YES',
+    signalAiTrain: 'YES',
+    serveLlmsTxt: true,
+    blockAiCrawlers: false,
   });
 
   assert.equal((await gql(SAVE_CONFIG, { input: CONFIG }, {})).errors[0].extensions.code, 'UNAUTHENTICATED');
@@ -817,6 +828,9 @@ test('site config starts with the demo content and only logged-in users can edit
     teachers: [{ name: ' 王小明 ', email: ' a@example.com ', extension: ' 1234 ' }, { name: '資源教室', email: 'b@example.com', extension: '' }],
     defaultTheme: 'DARK',
     darkTheme: { ...NO_COLORS, accent: '#112233' },
+    signalAiTrain: 'NO',
+    serveLlmsTxt: false,
+    blockAiCrawlers: true,
   };
   const expected = {
     ...saved,
@@ -2291,7 +2305,29 @@ test('search engines and AI tools get page metadata, structured data, a sitemap,
     assert.equal(robots.headers.get('content-type'), 'text/plain; charset=utf-8');
     const robotsText = await robots.text();
     assert.ok(robotsText.includes('Disallow: /settings'));
+    assert.ok(robotsText.includes('User-agent: *\nContent-Signal: search=yes, ai-input=yes, ai-train=yes\nAllow: /\n'));
+    assert.ok(robotsText.includes(`# Site summary: ${ORIGIN}/llms.txt\n# Full content: ${ORIGIN}/llms-full.txt\n`));
     assert.ok(robotsText.includes(`Sitemap: ${ORIGIN}/sitemap.xml`));
+
+    // 網站設定可以改 Content-Signal；不表態的不列出，全部不表態時沒有這一行
+    const saveSignals = async (signals) => {
+      assert.ok((await client.gql(SAVE_CONFIG, { input: { ...CONFIG, siteTitle: '示範學校資源教室', ...signals } })).data);
+      await site.noscript.refresh();
+      return text('/robots.txt');
+    };
+    assert.match(await saveSignals({ signalAiInput: 'UNSET', signalAiTrain: 'NO' }), /^Content-Signal: search=yes, ai-train=no$/m);
+    assert.doesNotMatch(await saveSignals({ signalSearch: 'UNSET', signalAiInput: 'UNSET', signalAiTrain: 'UNSET' }), /^Content-Signal:/m);
+
+    // 阻擋 AI 爬蟲；預設不阻擋
+    assert.ok(!robotsText.includes('GPTBot'));
+    assert.match(await saveSignals({ blockAiCrawlers: true }), /^User-agent: GPTBot$(\nUser-agent: .+)*\nDisallow: \/$/m);
+
+    // 不提供 llms.txt：網址是 404，robots.txt 與 <head> 也不提到
+    assert.ok(page.includes('/llms.txt'));
+    assert.ok(!(await saveSignals({ serveLlmsTxt: false })).includes('llms'));
+    for (const path of ['/llms.txt', '/llms-full.txt']) assert.equal((await fetch(site.base + path)).status, 404);
+    assert.ok(!(await text('/seo-page')).includes('/llms.txt'));
+    await saveSignals({});
 
     const sitemap = await text('/sitemap.xml');
     for (const path of ['/', '/announcements', `/announcements/${announcement.id}`, '/photos', `/photos/${album.id}`, '/documents', '/seo-page']) {

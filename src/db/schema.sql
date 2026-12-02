@@ -9,6 +9,9 @@ BEGIN
   IF to_regtype('theme_mode') IS NULL THEN
     CREATE TYPE theme_mode AS ENUM ('SYSTEM', 'LIGHT', 'DARK');
   END IF;
+  IF to_regtype('content_signal') IS NULL THEN
+    CREATE TYPE content_signal AS ENUM ('UNSET', 'YES', 'NO');
+  END IF;
   IF to_regtype('nav_menu') IS NULL THEN
     CREATE TYPE nav_menu AS ENUM ('UTILITY', 'MAIN');
   END IF;
@@ -338,6 +341,14 @@ CREATE TABLE IF NOT EXISTS site_config (
   CONSTRAINT site_config_teacher_email_check CHECK (all_match(teachers, 'email', '^[^\s@]+@[^\s@]+$', 254)),
   CONSTRAINT site_config_teacher_extension_check CHECK (all_match(teachers, 'extension', '', 50))
 );
+-- robots.txt 的 Content-Signal（https://contentsignals.org/）；UNSET 表示不表態
+ALTER TABLE site_config
+  ADD COLUMN IF NOT EXISTS signal_search content_signal NOT NULL DEFAULT 'YES',
+  ADD COLUMN IF NOT EXISTS signal_ai_input content_signal NOT NULL DEFAULT 'YES',
+  ADD COLUMN IF NOT EXISTS signal_ai_train content_signal NOT NULL DEFAULT 'YES',
+  -- 是否提供 /llms.txt 與 /llms-full.txt；是否在 robots.txt 阻擋 AI 爬蟲（web/src/shared/aiCrawlers.js）
+  ADD COLUMN IF NOT EXISTS serve_llms_txt BOOLEAN NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS block_ai_crawlers BOOLEAN NOT NULL DEFAULT false;
 INSERT INTO site_config DEFAULT VALUES ON CONFLICT DO NOTHING;
 
 -- 頁首選單的連結：每個連到一個頁面或一項網站功能，依 position 排列；頁面刪除時連結一起移除

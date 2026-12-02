@@ -23,6 +23,13 @@ export const siteConfigTypeDefs = /* GraphQL */ `
     DARK
   }
 
+  "內容可以怎麼使用，寫在 robots.txt 的 Content-Signal；UNSET 表示不表態"
+  enum ContentSignal {
+    UNSET
+    YES
+    NO
+  }
+
   "主題顏色，格式為 #rrggbb；null 表示使用網站內建的顏色"
   type ThemeColors {
     background: String
@@ -66,6 +73,16 @@ export const siteConfigTypeDefs = /* GraphQL */ `
     defaultTheme: ThemeMode!
     lightTheme: ThemeColors!
     darkTheme: ThemeColors!
+    "建立搜尋索引、顯示搜尋結果"
+    signalSearch: ContentSignal!
+    "AI 回答問題時引用"
+    signalAiInput: ContentSignal!
+    "訓練或微調 AI 模型"
+    signalAiTrain: ContentSignal!
+    "提供 /llms.txt 與 /llms-full.txt"
+    serveLlmsTxt: Boolean!
+    "在 robots.txt 阻擋 AI 爬蟲"
+    blockAiCrawlers: Boolean!
   }
 
   "欄位同 SiteConfig；圖片網址要用 uploadContentImage 取得"
@@ -87,6 +104,11 @@ export const siteConfigTypeDefs = /* GraphQL */ `
     defaultTheme: ThemeMode!
     lightTheme: ThemeColorsInput!
     darkTheme: ThemeColorsInput!
+    signalSearch: ContentSignal!
+    signalAiInput: ContentSignal!
+    signalAiTrain: ContentSignal!
+    serveLlmsTxt: Boolean!
+    blockAiCrawlers: Boolean!
   }
 
   extend type Query {
@@ -103,6 +125,7 @@ export const siteConfigTypeDefs = /* GraphQL */ `
 const COLUMNS = [
   'site_title', 'logo_text', 'favicon_url', 'logo_url', 'campus_url', 'campus_alt',
   'hero_prefix', 'hero_title', 'hero_text', 'footer_title', 'phone', 'extension', 'hours', 'default_theme',
+  'signal_search', 'signal_ai_input', 'signal_ai_train', 'serve_llms_txt', 'block_ai_crawlers',
 ];
 
 // 整份設定以 JSON 傳入，由資料庫轉成資料列；文字欄位的頭尾空白由 trim_columns 觸發程序去除

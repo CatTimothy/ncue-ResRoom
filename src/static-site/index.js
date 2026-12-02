@@ -277,6 +277,9 @@ export async function renderNoscriptPages({ db, storage }) {
       hours: config.hours,
       contactTitle: config.footerTitle,
       teachers: config.teachers,
+      contentSignals: { search: config.signalSearch, 'ai-input': config.signalAiInput, 'ai-train': config.signalAiTrain },
+      serveLlmsTxt: config.serveLlmsTxt,
+      blockAiCrawlers: config.blockAiCrawlers,
       documents: [],
       // 擴充功能另外提供的資訊，例如文件清單
       ...Object.assign({}, ...site.extensions.map(({ key, staticSite }) => staticSite.info?.(site.data[key]) ?? {})),
