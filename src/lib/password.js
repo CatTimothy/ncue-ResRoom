@@ -4,7 +4,8 @@ import { fail } from './errors.js';
 import { ALL_PERMISSIONS } from './permissions.js';
 
 const scryptAsync = promisify(scrypt);
-const SCRYPT = { N: 2 ** 15, r: 8, p: 3, maxmem: 128 * 1024 * 1024 };
+/** 新密碼的雜湊強度，存在每筆雜湊裡。只有測試會改小，密碼測試才不會花掉大部分時間；刻意不做成環境變數，上線時不會誤設 */
+export const SCRYPT = { N: 2 ** 15, r: 8, p: 3, maxmem: 128 * 1024 * 1024 };
 const KEY_LENGTH = 32;
 
 export const MAX_PASSWORD_LENGTH = 200;

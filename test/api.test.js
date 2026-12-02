@@ -13,10 +13,12 @@ import { createApp } from '../src/app.js';
 import { openDb } from '../src/db/index.js';
 import { seedContent } from '../src/db/seed.js';
 import { createStorage } from '../src/lib/storage.js';
-import { DEFAULT_USER, defaultPasswordUsers, ensureDefaultUser, saveUser } from '../src/lib/password.js';
+import { DEFAULT_USER, defaultPasswordUsers, ensureDefaultUser, saveUser, SCRYPT } from '../src/lib/password.js';
 import { ALL_PERMISSIONS } from '../src/lib/permissions.js';
 import { DEFAULT_NAVIGATION } from '../web/src/shared/navigation.js';
 import { PERMISSIONS as WEB_PERMISSIONS } from '../web/src/shared/permissions.js';
+
+SCRYPT.N = 2 ** 10; // 測試不需要防暴力破解的強度
 
 const USER = { username: 'admin', password: 'admin-password-123' };
 const PASSWORD = 'other-password-1234';
@@ -1360,7 +1362,7 @@ test('rejected photos leave no file behind', async () => {
 });
 
 test('documents download with their original name', async () => {
-  const { data } = await uploadJson(UPLOAD_DOCUMENT, { title: '申請表', category: '111-1' }, 'hello', '伴讀 申請表.doc');
+  const { data } = await uploadJson(UPLOAD_DOCUMENT, { title: '申請表', category: '111-1' }, 'hello', '伴讀 申請表.odt');
   const doc = data.uploadDocument;
   assert.equal(doc.size, 5);
 
@@ -1369,10 +1371,10 @@ test('documents download with their original name', async () => {
   assert.equal(served.headers.get('x-content-type-options'), 'nosniff');
   assert.equal(
     served.headers.get('content-disposition'),
-    `attachment; filename*=UTF-8''${encodeURIComponent('伴讀 申請表.doc')}`,
+    `attachment; filename*=UTF-8''${encodeURIComponent('伴讀 申請表.odt')}`,
   );
 
-  // ?inline 只讓 PDF 在瀏覽器裡開啟，其他文件仍然下載
+  // ?inline 只讓 PDF 與 Word 在瀏覽器裡開啟，其他文件仍然下載（Word 的結果依有沒有安裝 LibreOffice 而不同，這裡不測）
   assert.equal((await fetch(`${app.base}${doc.url}?inline`)).headers.get('content-type'), 'application/octet-stream');
   const pdf = (await uploadJson(UPLOAD_DOCUMENT, { title: '簡章' }, '%PDF-1.4', '簡章.pdf')).data.uploadDocument;
   const inline = await fetch(`${app.base}${pdf.url}?inline`);
