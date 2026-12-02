@@ -157,3 +157,5 @@ vite.config.ts.timestamp-*
 # Site Private
 .update/
 data/
+# 網站內建的圖片要提交；只忽略根目錄建置出來的 public/
+!web/public/
