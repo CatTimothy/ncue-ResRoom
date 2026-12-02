@@ -35,8 +35,10 @@ function announcementList(items, u) {
 
 const announcementsPage = (announcements, { rss }) => page('/announcements', '最新消息', (u) => html`
   <div class="page">
-    <h1 class="stop">最新消息</h1>
-    ${rss && u.mode === 'site' && html`<p><a href="/announcements/rss.xml">RSS 訂閱</a></p>`}
+    <div class="album-head">
+      <h1 class="stop">最新消息</h1>
+      ${rss && u.mode === 'site' && html`<a class="rss-link" href="/announcements/rss.xml" title="RSS 訂閱"><img src="/rss.svg" width="32" height="32" alt="RSS 訂閱" /></a>`}
+    </div>
     <div>
       ${announcementList(announcements, u)}
       ${!announcements.length && emptyStatus('目前沒有新消息。')}
