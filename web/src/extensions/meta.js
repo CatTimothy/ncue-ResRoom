@@ -4,7 +4,7 @@ import announcements from './announcements/meta.js';
 import documents from './documents/meta.js';
 import photos from './photos/meta.js';
 
-/** 每項是 { key, label, description, path, order, system, permissions }，見各資料夾的 meta.js */
+/** 每項是 { key, label, description, path, order, system, permissions, settings }，見各資料夾的 meta.js */
 export const EXTENSION_METAS = [announcements, photos, documents];
 
 export const extensionMeta = (key) => EXTENSION_METAS.find((meta) => meta.key === key) ?? null;

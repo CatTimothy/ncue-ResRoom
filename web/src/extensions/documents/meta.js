@@ -10,15 +10,19 @@ export default {
   // 內文的 PDF、Word 預覽（./preview.js）；網站在 <html> 加上 data-documents-preview 等屬性，樣式依此調整
   settings: {
     preview: {
+      type: 'toggle',
       label: '預覽功能',
       description: '內文的 PDF、Word 文件顯示預覽，訪客可以自己展開或收起。關閉時只顯示下載連結。',
       default: true,
+      attribute: true,
     },
     previewHeight: {
+      type: 'select',
       label: '預覽高度',
       description: '內文的文件預覽框的高度。',
       default: 'normal',
       options: { short: '較矮', normal: '標準', tall: '較高' },
+      attribute: true,
     },
   },
 };

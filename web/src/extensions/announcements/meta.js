@@ -7,4 +7,28 @@ export default {
   order: 10,
   system: true,
   permissions: { MANAGE_ANNOUNCEMENTS: '公告' },
+  // RSS（/announcements/rss.xml）的內容在 src/extensions/announcements/static.js 的 feed
+  settings: {
+    rss: {
+      type: 'toggle',
+      label: '提供 RSS',
+      description: '訪客可以用 RSS 閱讀器訂閱最新消息，網址是 /announcements/rss.xml。',
+      default: true,
+    },
+    rssLimit: {
+      type: 'number',
+      label: 'RSS 的公告數量',
+      description: '列出最新的幾則公告，1 到 100。',
+      default: 20,
+      min: 1,
+      max: 100,
+    },
+    rssContent: {
+      type: 'select',
+      label: 'RSS 的內容',
+      description: '只提供摘要時，訂閱者要到網站看全文。',
+      default: 'full',
+      options: { full: '全文', summary: '摘要' },
+    },
+  },
 };

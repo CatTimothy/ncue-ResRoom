@@ -1,20 +1,71 @@
-// 擴充功能的細項設定：各擴充功能的 meta.js 用 settings 定義每一項 { label, description, default, options }。
-// 有 options（{ 值: 名稱 }）時是選單，沒有時是開關（true / false）。伺服器（儲存、匯入）與網站共用
+// 擴充功能 meta.js 的格式，與細項設定（settings）的值。伺服器（儲存、匯入）、網站與 npm run extensions:sync 共用，說明見 docs/extensions.md
 
-export const isValidSetting = (definition, value) => (definition.options
-  ? typeof value === 'string' && Object.hasOwn(definition.options, value)
-  : typeof value === 'boolean');
+/** 細項設定的種類 → 值是否正確 */
+const SETTING_TYPES = {
+  toggle: (definition, value) => typeof value === 'boolean',
+  select: (definition, value) => typeof value === 'string' && Object.hasOwn(definition.options ?? {}, value),
+  number: (definition, value) => Number.isInteger(value) && value >= definition.min && value <= definition.max,
+};
 
-/** 只留下有定義、值正確的設定，其他用預設值 */
-export const settingsOf = (meta, values) => Object.fromEntries(Object.entries(meta?.settings ?? {})
+export const isValidSetting = (definition, value) => Boolean(SETTING_TYPES[definition.type]?.(definition, value));
+
+/** 這項設定的定義；沒有這項設定時是 null */
+export const settingDefinition = (meta, name) => (Object.hasOwn(meta.settings, name) ? meta.settings[name] : null);
+
+/** 只留下有定義、值正確的設定（匯入用），不補預設值 */
+export const validSettings = (meta, values) => Object.fromEntries(Object.entries(values ?? {}).filter(([name, value]) => {
+  const definition = settingDefinition(meta, name);
+  return definition && isValidSetting(definition, value);
+}));
+
+/** 每項設定的值：只採用有定義、值正確的，其他用預設值 */
+export const settingsOf = (meta, values) => Object.fromEntries(Object.entries(meta.settings)
   .map(([name, definition]) => [name, isValidSetting(definition, values?.[name]) ? values[name] : definition.default]));
 
 /**
- * 細項設定寫成 <html> 的屬性 [[名稱, 值]]，例如 ['data-documents-preview-height', 'tall']，樣式可以依設定調整。
+ * 標示 attribute: true 的設定寫成 <html> 的屬性 [[名稱, 值]]，例如 ['data-documents-preview-height', 'tall']，樣式可以依設定調整。
  * metas 是擴充功能的基本資料，valuesOf(key) 回傳儲存的值
  */
 export const settingAttributes = (metas, valuesOf) => metas.flatMap((meta) => Object.entries(settingsOf(meta, valuesOf(meta.key)))
+  .filter(([name]) => meta.settings[name].attribute)
   .map(([name, value]) => [
     `data-${meta.key.toLowerCase().replace(/_/g, '-')}-${name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`,
     String(value),
   ]));
+
+export const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+/** 擴充功能與權限的代號 */
+const isKey = (value) => /^[A-Z][A-Z0-9_]*$/.test(value ?? '');
+
+/** meta.js 的欄位 → [檢查, 說明]；每個欄位都要寫，沒有內容時寫 {} */
+const META_FIELDS = {
+  key: [(value) => isKey(value) && value !== 'HOME', '要是英文大寫、數字與底線，且不能是 HOME'],
+  label: [(value) => typeof value === 'string' && value.trim() !== '', '要是名稱'],
+  description: [(value) => typeof value === 'string', '要是文字'],
+  path: [(value) => /^\/[a-z0-9]+(-[a-z0-9]+)*$/.test(value ?? ''), '要是第一層的網址，例如 /event-signup'],
+  order: [Number.isFinite, '要是數字'],
+  system: [(value) => typeof value === 'boolean', '要是 true 或 false'],
+  permissions: [isObject, '要是 { 權限: 顯示名稱 }，沒有時寫 {}'],
+  settings: [isObject, '要是 { 名稱: 定義 }，沒有時寫 {}'],
+};
+
+/** 檢查 meta.js 的格式，回傳問題的清單 */
+export function metaProblems(meta) {
+  if (!isObject(meta)) return ['meta.js 要 export default 一個物件'];
+  const problems = Object.entries(META_FIELDS)
+    .filter(([field, [isValid]]) => !isValid(meta[field]))
+    .map(([field, [, message]]) => `${field} ${message}`);
+  for (const permission of Object.keys(isObject(meta.permissions) ? meta.permissions : {})) {
+    if (!isKey(permission)) problems.push(`權限 ${permission} 要是英文大寫、數字與底線`);
+  }
+  for (const [name, definition] of Object.entries(isObject(meta.settings) ? meta.settings : {})) {
+    if (!isObject(definition) || !Object.hasOwn(SETTING_TYPES, definition.type ?? '')) {
+      problems.push(`settings.${name} 的 type 要是 ${Object.keys(SETTING_TYPES).join('、')}`);
+      continue;
+    }
+    if (typeof definition.label !== 'string' || typeof definition.description !== 'string') problems.push(`settings.${name} 缺少 label 或 description`);
+    if (!isValidSetting(definition, definition.default)) problems.push(`settings.${name} 的 default 不正確`);
+  }
+  return problems;
+}

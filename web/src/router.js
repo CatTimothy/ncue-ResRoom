@@ -11,6 +11,7 @@ import NotFound from './views/NotFound.vue';
 import Pages from './views/Pages.vue';
 import PageView from './views/PageView.vue';
 import SiteSettings from './views/SiteSettings.vue';
+import { settingsRoutes } from './views/settings/index.js';
 
 /** 只回到本站的路徑，避免被導向外部網站 */
 const safeRedirect = (target) => (typeof target === 'string' && /^\/(?![/\\])/.test(target) ? target : '/');
@@ -29,7 +30,7 @@ export const router = createRouter({
       props: (to) => ({ slug: to.params.slug, root: false, fallbackTitle: BUILT_IN_PAGES[to.params.slug] ?? '' }),
       meta: { title: '' },
     },
-    { path: '/settings', component: SiteSettings, meta: { title: '網站設定' } },
+    { path: '/settings', component: SiteSettings, children: settingsRoutes },
     { path: '/extensions', component: Extensions, meta: { title: '擴充功能' } },
     // 登入是頁首開啟的視窗；舊的 /login 連結回到原本的頁面並開啟視窗
     { path: '/login', redirect: (to) => ({ path: safeRedirect(to.query.redirect), query: { login: '1' } }) },

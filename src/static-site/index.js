@@ -10,7 +10,7 @@ import { DEFAULT_IMAGES } from '../../web/src/shared/defaultImages.js';
 import { settingAttributes } from '../../web/src/shared/extensionSettings.js';
 import { telHref } from '../../web/src/shared/format.js';
 import { mapMenus, menuLink, pagePath } from '../../web/src/shared/navigation.js';
-import { enabledExtensions } from '../extensions/state.js';
+import { extensionStates } from '../extensions/state.js';
 import { readNavigation } from '../graphql/navigation.js';
 import { renderPage } from '../lib/content.js';
 import { fail } from '../lib/errors.js';
@@ -183,24 +183,25 @@ const contentPage = (item) => page(pagePath(item), item.title, (u) => html`
   </div>`);
 
 // ---- 讀取資料與組合檔案 ----
-/** 網站設定、頁面、選單，以及啟用中的擴充功能各自的資料（site.data[代號]） */
+/** 網站設定、頁面、選單，以及啟用中的擴充功能各自的資料（site.data[代號]）與所有擴充功能的細項設定（site.settings[代號]） */
 async function loadSite(db, storage) {
   const config = await db.prepare('SELECT * FROM site_config').get();
   const images = Object.fromEntries(Object.entries(DEFAULT_IMAGES).map(([field, fallback]) => [field, config[field] ?? fallback]));
   const pages = await db.prepare('SELECT * FROM pages ORDER BY slug').all();
-  const extensions = (await enabledExtensions(db)).filter((extension) => extension.staticSite);
-  const extensionSettings = new Map((await db.prepare('SELECT key, settings FROM extensions').all()).map((row) => [row.key, row.settings]));
+  const states = await extensionStates(db);
+  const extensions = states.filter(({ enabled }) => enabled).map(({ extension }) => extension);
+  const settings = Object.fromEntries(states.map((state) => [state.extension.key, state.settings]));
   const data = {};
   for (const { key, staticSite } of extensions) data[key] = await staticSite.load({ db, storage });
   // 擴充功能的內容下一次改變的時間（例如預約發布的公告）
   const nextChange = Object.values(data).map((value) => value.nextChange).filter(Boolean).sort()[0] ?? null;
   return {
-    config, images, pages, extensions, data, extensionSettings, navigation: await readNavigation(db), year: new Date().getFullYear(), nextChange,
+    config, images, pages, extensions, data, settings, navigation: await readNavigation(db), year: new Date().getFullYear(), nextChange,
   };
 }
 
 /** 擴充功能的細項設定寫在 <html> 的屬性上，和網站一樣（web/src/lib/siteConfig.js） */
-const htmlAttributes = (site) => settingAttributes(EXTENSION_METAS, (key) => site.extensionSettings.get(key))
+const htmlAttributes = (site) => settingAttributes(EXTENSION_METAS, (key) => site.settings[key])
   .map(([name, value]) => ` ${name}="${escape(value)}"`).join('');
 
 /** 「a」「a與b」「a、b與c」 */
@@ -240,6 +241,12 @@ function contentMeta(item) {
     text: textOf(markup, { links: true }),
   };
 }
+
+/** 啟用中的擴充功能提供的 RSS，網址固定是擴充功能的網址加上 /rss.xml（src/http/rss.js） */
+const feedsOf = (site) => site.extensions.flatMap(({ key, label, path, staticSite }) => {
+  const feed = staticSite.feed?.(site, site.data[key]);
+  return feed ? [{ ...feed, title: fullTitleOf(site, label), route: path, path: `${path}/rss.xml` }] : [];
+});
 
 /** 網站所有的公開頁面，各自帶有 meta（見上）；擴充功能的頁面由各自的 staticSite.pages 提供 */
 const allPages = (site) => [
@@ -284,6 +291,7 @@ export async function renderNoscriptPages({ db, storage }) {
       // 擴充功能另外提供的資訊，例如文件清單
       ...Object.assign({}, ...site.extensions.map(({ key, staticSite }) => staticSite.info?.(site.data[key]) ?? {})),
       extensionPaths: site.extensions.map((extension) => extension.path),
+      feeds: feedsOf(site),
     },
     theme: { mode, colors: site.config[`${mode}Theme`] },
     htmlAttributes: htmlAttributes(site),

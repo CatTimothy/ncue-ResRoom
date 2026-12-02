@@ -9,6 +9,13 @@ import {
 
 const HOME_ANNOUNCEMENTS = 5;
 
+// 同一則公告的內文用在頁面、描述與 RSS，每次產生時只轉換一次；load() 每次都是新的物件，不會用到舊的內容
+const rendered = new WeakMap();
+function markupOf(item) {
+  if (!rendered.has(item)) rendered.set(item, renderAnnouncement(item));
+  return rendered.get(item);
+}
+
 function announcementList(items, u) {
   return groupByYear(items).map((group) => html`
     <div class="announcement-year">
@@ -26,9 +33,12 @@ function announcementList(items, u) {
     </div>`);
 }
 
-const announcementsPage = (announcements) => page('/announcements', '最新消息', (u) => html`
+const announcementsPage = (announcements, { rss }) => page('/announcements', '最新消息', (u) => html`
   <div class="page">
-    <h1 class="stop">最新消息</h1>
+    <div class="album-head">
+      <h1 class="stop">最新消息</h1>
+      ${rss && u.mode === 'site' && html`<a class="rss-link" href="/announcements/rss.xml" title="RSS 訂閱"><img src="/rss.svg" width="32" height="32" alt="RSS 訂閱" /></a>`}
+    </div>
     <div>
       ${announcementList(announcements, u)}
       ${!announcements.length && emptyStatus('目前沒有新消息。')}
@@ -54,14 +64,14 @@ function announcementPage(item) {
           ${info.map(([label, value]) => html`<div><dt>${label}</dt><dd>${value}</dd></div>`)}
         </dl>
         <h2 class="announcement__body-title">詳細內容</h2>
-        ${articleBody(renderAnnouncement(item), u)}
+        ${articleBody(markupOf(item), u)}
         ${wasEdited(item) && html`<small class="edited">編輯於 ${rocDateTimeText(item.modifiedAt)}</small>`}
       </article>
     </div>`);
 }
 
 function announcementMeta(item) {
-  const markup = renderAnnouncement(item);
+  const markup = markupOf(item);
   const info = [item.unit && `公告單位：${item.unit}`, item.contactPerson && `聯絡人：${item.contactPerson}`, item.extension && `分機：${item.extension}`]
     .filter(Boolean).join('，');
   return {
@@ -102,9 +112,25 @@ export default {
 
   pages: (site, { items }) => [
     {
-      ...announcementsPage(items),
+      ...announcementsPage(items, site.settings.ANNOUNCEMENTS),
       meta: listMeta('最新消息', `${site.config.siteTitle}的最新消息，共 ${items.length} 則公告。`, latest(items.map((a) => a.modifiedAt))),
     },
     ...items.map((item) => ({ ...announcementPage(item), meta: announcementMeta(item) })),
   ],
+
+  /** /announcements/rss.xml；細項設定關閉 RSS 時回傳 null */
+  feed(site, { items }) {
+    const { rss, rssLimit, rssContent } = site.settings.ANNOUNCEMENTS;
+    if (!rss) return null;
+    return {
+      description: `${site.config.siteTitle}的最新消息`,
+      items: items.slice(0, rssLimit).map((item) => ({
+        title: item.title,
+        route: `/announcements/${item.id}`,
+        published: item.publishedAt,
+        summary: announcementMeta(item).description,
+        html: rssContent === 'full' ? markupOf(item) : null,
+      })),
+    };
+  },
 };

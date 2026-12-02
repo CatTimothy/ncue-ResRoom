@@ -1,8 +1,9 @@
 // 搜尋引擎與 AI 用的資訊，都從 src/http/noscript.js 預先產生的頁面取得，內容改變時跟著更新：
 // - 每頁 <head> 的描述、canonical、Open Graph、JSON-LD 結構化資料（headTags，由 src/http/static.js 放進 index.html）
-// - /sitemap.xml、/robots.txt
+// - /sitemap.xml、/robots.txt、擴充功能的 RSS（./rss.js）
 // - /llms.txt（網站摘要與連結）、/llms-full.txt（所有頁面與公告的全文），給 AI 工具讀取，格式見 https://llmstxt.org/
 import { AI_CRAWLERS } from '../../web/src/shared/aiCrawlers.js';
+import { rssXml } from './rss.js';
 
 const escapeXml = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -101,6 +102,7 @@ export function headTags(page, site, origin) {
     page.type === 'article' ? meta('property', 'article:modified_time', page.modified) : '',
     meta('name', 'twitter:card', page.image ? 'summary_large_image' : 'summary'),
     site.serveLlmsTxt ? `<link rel="alternate" type="text/plain" title="給 AI 讀取的網站摘要" href="${origin}/llms.txt" />` : '',
+    ...site.feeds.map((feed) => `<link rel="alternate" type="application/rss+xml" title="${escapeXml(feed.title)}" href="${escapeXml(origin + feed.path)}" />`),
     ...structuredData(page, site, origin).map(jsonScript),
   ].filter(Boolean).join('\n    ');
 }
@@ -216,17 +218,22 @@ function llmsFullTxt(snapshot, origin) {
   ].join('\n');
 }
 
+/** 網站設定關閉「提供 llms.txt」時沒有這些檔案 */
+const whenLlms = (render) => (snapshot, origin) => (snapshot.site.serveLlmsTxt ? render(snapshot, origin) : null);
+
+/** 網址 → [類型, 產生內容的函式]；函式回傳 null 時是 404 */
 const FILES = {
   '/robots.txt': ['text/plain; charset=utf-8', robotsTxt],
   '/sitemap.xml': ['application/xml; charset=utf-8', sitemapXml],
-  '/llms.txt': ['text/plain; charset=utf-8', llmsTxt],
-  '/llms-full.txt': ['text/plain; charset=utf-8', llmsFullTxt],
+  '/llms.txt': ['text/plain; charset=utf-8', whenLlms(llmsTxt)],
+  '/llms-full.txt': ['text/plain; charset=utf-8', whenLlms(llmsFullTxt)],
 };
+const RSS = ['application/rss+xml; charset=utf-8', rssXml];
 
 /** 處理上面的檔案；不是這些網址時回傳 false */
 export function createSeoHandler({ noscript, siteUrl }) {
   return async function serveSeo(req, res, pathname) {
-    const file = FILES[pathname];
+    const file = pathname.endsWith('/rss.xml') ? RSS : FILES[pathname];
     if (!file) return false;
     const [type, render] = file;
     const snapshot = await noscript.snapshot();
@@ -235,12 +242,12 @@ export function createSeoHandler({ noscript, siteUrl }) {
       res.end('Service unavailable');
       return true;
     }
-    if (pathname.startsWith('/llms') && !snapshot.site.serveLlmsTxt) {
+    const body = render(snapshot, originOf(req, siteUrl), pathname);
+    if (body === null) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
       res.end('Not found');
       return true;
     }
-    const body = render(snapshot, originOf(req, siteUrl));
     res.writeHead(200, {
       'Content-Type': type,
       'Content-Length': Buffer.byteLength(body),

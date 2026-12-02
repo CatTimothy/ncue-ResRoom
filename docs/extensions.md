@@ -63,10 +63,10 @@ export default {
   order: 40,
   system: false,
   permissions: { MANAGE_EVENT_SIGNUP: '活動報名' },
-  // 選填：細項設定，顯示在「擴充功能」頁
   settings: {
-    showFull: { label: '額滿的活動也顯示', default: true },
-    order: { label: '排列順序', default: 'date', options: { date: '依日期', title: '依名稱' } },
+    showFull: { type: 'toggle', label: '額滿的活動也顯示', description: '', default: true },
+    order: { type: 'select', label: '排列順序', description: '', default: 'date', options: { date: '依日期', title: '依名稱' } },
+    limit: { type: 'number', label: '每頁數量', description: '1 到 50。', default: 20, min: 1, max: 50 },
   },
 };
 ```
@@ -80,7 +80,24 @@ export default {
 | `order` | 數字，由小到大決定首頁區塊、權限清單的順序。系統擴充功能是 10、20、30 |
 | `system` | 隨系統提供的才是 `true`。只有系統擴充功能的權限是輸出、匯入網站資料的必要權限 |
 | `permissions` | `{ 權限: 顯示名稱 }`，會自動加進權限清單（GraphQL 的 `Permission` 列舉、帳號管理的勾選項目）。不需要時寫 `{}` |
-| `settings`（選填） | 細項設定 `{ 名稱: { label, description, default, options } }`。有 `options`（`{ 值: 顯示名稱 }`）時是選單，沒有時是開關。管理員在「擴充功能」頁修改，存在 `extensions` 資料表；網站用 `../../lib/siteConfig.js` 的 `extensionSettings(key)` 讀取，也會寫成 `<html>` 的屬性（例如 `data-documents-preview-height="tall"`），沒有 JavaScript 時的頁面與靜態網站也有，樣式可以直接依設定調整 |
+| `settings` | 細項設定，格式見下一節。沒有時寫 `{}` |
+
+所有欄位都要寫；`extensions:sync` 會檢查格式（`web/src/shared/extensionSettings.js` 的 `metaProblems`），有問題時列出原因。
+
+### 細項設定
+
+有細項設定的擴充功能，在「擴充功能」頁會出現「設定」按鈕，開啟的視窗依這些定義產生欄位，值存在 `extensions` 資料表。
+
+| 欄位 | 說明 |
+| --- | --- |
+| `type` | `toggle`（開關，值是 `true`、`false`）、`select`（選單）、`number`（整數） |
+| `label`、`description` | 名稱與說明；不需要說明時寫 `''` |
+| `default` | 還沒儲存、或儲存的值不符合定義時使用的值 |
+| `options` | 只有 `select`：`{ 值: 顯示名稱 }` |
+| `min`、`max` | 只有 `number` |
+| `attribute`（選填） | `true` 時把值寫成 `<html>` 的屬性，例如 `data-documents-preview-height="tall"`，樣式可以直接依設定調整；沒有 JavaScript 時的頁面與靜態網站也有 |
+
+讀取設定：網站用 `../../lib/siteConfig.js` 的 `extensionSettings(key)`，`static.js` 用 `site.settings[key]`，其他伺服器程式用 `src/extensions/state.js` 的 `extensionStates(db)`。三者都已經補上預設值。
 
 這個檔案伺服器（Node.js）也會讀，所以只能是純資料，不能引用 `.vue` 或 `vue` 等只有網站才有的套件。
 
@@ -98,12 +115,12 @@ export default {
     { path: meta.path, component: EventList },
     { path: `${meta.path}/:id`, component: EventPage, props: true },
   ],
-  home: HomeSection, // 選填
+  home: HomeSection, // 沒有首頁區塊時寫 null
 };
 ```
 
 - `routes` 是 vue-router 的路由，網址要在 `meta.path` 底下。頁面標題預設是 `label`，可以用 `meta: { title }` 改。
-- `home`（選填）是首頁的區塊元件，依 `order` 排在主視覺下方。參考 `announcements/HomeSection.vue`。
+- `home` 是首頁的區塊元件（沒有時寫 `null`），依 `order` 排在主視覺下方。參考 `announcements/HomeSection.vue`。
 - 停用時，網址會顯示「找不到這個頁面」，選單連結與首頁區塊也會隱藏。
 
 畫面可以用網站共用的程式：
@@ -139,8 +156,8 @@ export default {
 | --- | --- |
 | `typeDefs` | GraphQL schema 字串的陣列，用 `extend type Query`、`extend type Mutation` 加欄位 |
 | `createResolvers` | 函式的陣列，收到 `{ db, storage, sessions }`，回傳 resolver |
-| `passiveMutations`（選填） | 不會改變公開內容的 mutation 名稱，例如計算瀏覽人次。其他 mutation 執行後會重新產生沒有 JavaScript 時的頁面 |
-| `staticSite`（選填） | 沒有 JavaScript 時的頁面與靜態網站，見下一節 |
+| `passiveMutations` | 不會改變公開內容的 mutation 名稱，沒有時寫 `[]`，例如計算瀏覽人次。其他 mutation 執行後會重新產生沒有 JavaScript 時的頁面 |
+| `staticSite` | 沒有 JavaScript 時的頁面與靜態網站，見下一節 |
 
 ### GraphQL
 
@@ -201,8 +218,11 @@ export default {
   home: ({ events }) => (u) => html`<section>…</section>`,   // 選填：首頁區塊
   homeModified: ({ events }) => events.map((e) => e.modifiedAt), // 選填：算進首頁的最後修改時間
   info: ({ events }) => ({}),                                    // 選填：加進 llms.txt 用的網站資訊
+  feed: (site, { events }) => ({ description: '…', items: [] }), // 選填：RSS
 };
 ```
+
+`feed` 的網址固定是 `<path>/rss.xml`，每頁的 `<head>` 會自動加上連結；回傳 `null` 時不提供（404）。`items` 的每一項是 `{ title, route, published, summary, html }`，`html` 是消毒過的全文，只提供摘要時寫 `null`。參考 `announcements/static.js`。
 
 `src/static-site/template.js` 提供的工具：
 
@@ -234,7 +254,7 @@ meta 的欄位（`description`、`image`、`type`、`published`、`modified`、`
 | 頁首選單 | 隱藏；在「所有頁面」儲存選單時位置保留，重新啟用後回到原處（已經不在選單上的，啟用時加到主選單最後） |
 | 首頁 | 不顯示它的區塊 |
 | API | `Query`、`Mutation` 欄位回傳 `EXTENSION_DISABLED` |
-| 沒有 JavaScript 時的頁面、靜態網站、sitemap、llms.txt | 不包含它的頁面 |
+| 沒有 JavaScript 時的頁面、靜態網站、sitemap、llms.txt、RSS | 不包含它的頁面 |
 | 資料 | 保留 |
 | 網站資料的輸出 | `extensions.json` 記錄啟用狀態與細項設定，匯入時一併還原 |
 

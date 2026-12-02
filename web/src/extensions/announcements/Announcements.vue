@@ -8,6 +8,7 @@ import ListStatus from '../../components/ListStatus.vue';
 import SearchBar from '../../components/SearchBar.vue';
 import { useEditMode } from '../../composables/useEditMode.js';
 import { usePagedList } from '../../composables/usePagedList.js';
+import { extensionSettings } from '../../lib/siteConfig.js';
 
 const route = useRoute();
 const router = useRouter();
@@ -26,7 +27,10 @@ const list = usePagedList(
     <AnnouncementEditor v-if="creating" @done="(id) => router.replace(`/announcements/${id}`)" @cancel="close" />
 
     <template v-else>
-      <h1 class="stop">最新消息</h1>
+      <div class="album-head">
+        <h1 class="stop">最新消息</h1>
+        <a v-if="extensionSettings('ANNOUNCEMENTS').rss" class="rss-link" href="/announcements/rss.xml" target="_blank" rel="noopener" title="RSS 訂閱"><img src="/rss.svg" width="32" height="32" alt="RSS 訂閱" /></a>
+      </div>
       <div>
         <SearchBar label="搜尋公告" placeholder="輸入標題或日期，例如 115/11/4" />
         <AnnouncementList :items="list.items.value" />

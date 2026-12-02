@@ -8,5 +8,6 @@ export default {
   ...meta,
   typeDefs: [albumsTypeDefs, photosTypeDefs],
   createResolvers: [createAlbumsResolvers, createPhotosResolvers],
+  passiveMutations: [],
   staticSite,
 };

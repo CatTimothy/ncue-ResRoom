@@ -7,4 +7,5 @@ export default {
   order: 20,
   system: true,
   permissions: { MANAGE_ALBUMS: '相簿與照片' },
+  settings: {},
 };

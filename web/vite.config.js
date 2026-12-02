@@ -33,6 +33,8 @@ export default defineConfig({
       '/files': { target },
       '/site-data': { target },
       '/static-site': { target },
+      // 擴充功能的 RSS
+      '^/[a-z0-9-]+/rss\\.xml$': { target },
       // 網站設定的圖示由 API 提供，沒有設定時 API 回傳內建的圖示
       '/favicon.png': { target },
     },

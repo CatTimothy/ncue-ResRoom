@@ -15,7 +15,7 @@ const year = new Date().getFullYear();
     <template v-if="config">
       <div class="site-footer__head">
         <h2 class="site-footer__title">{{ config.footerTitle }}</h2>
-        <RouterLink v-if="can('MANAGE_SITE_CONFIG')" class="button button--small button--quiet" to="/settings">編輯頁尾</RouterLink>
+        <RouterLink v-if="can('MANAGE_SITE_CONFIG')" class="button button--small button--quiet" to="/settings/footer">編輯頁尾</RouterLink>
       </div>
       <p class="site-footer__phone">
         <a :href="telHref(config.phone)">{{ config.phone }}</a>
