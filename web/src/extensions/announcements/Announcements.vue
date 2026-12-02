@@ -8,6 +8,7 @@ import ListStatus from '../../components/ListStatus.vue';
 import SearchBar from '../../components/SearchBar.vue';
 import { useEditMode } from '../../composables/useEditMode.js';
 import { usePagedList } from '../../composables/usePagedList.js';
+import { extensionSettings } from '../../lib/siteConfig.js';
 
 const route = useRoute();
 const router = useRouter();
@@ -27,6 +28,7 @@ const list = usePagedList(
 
     <template v-else>
       <h1 class="stop">最新消息</h1>
+      <p v-if="extensionSettings('ANNOUNCEMENTS').rss"><a href="/announcements/rss.xml" target="_blank" rel="noopener">RSS 訂閱</a></p>
       <div>
         <SearchBar label="搜尋公告" placeholder="輸入標題或日期，例如 115/11/4" />
         <AnnouncementList :items="list.items.value" />

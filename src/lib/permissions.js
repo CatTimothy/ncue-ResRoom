@@ -9,7 +9,7 @@ import { CORE_PERMISSIONS } from '../../web/src/shared/reservedPaths.js';
  * 4. 既有帳號不會自動得到新權限，需要的話由管理員勾選，或在 schema.sql 寫升級語句
  */
 export const ALL_PERMISSIONS = [
-  ...EXTENSION_METAS.flatMap((meta) => Object.keys(meta.permissions ?? {})),
+  ...EXTENSION_METAS.flatMap((meta) => Object.keys(meta.permissions)),
   ...CORE_PERMISSIONS,
 ];
 
@@ -25,7 +25,7 @@ export const UPLOAD_PERMISSIONS = [...CONTENT_IMAGE_PERMISSIONS, 'MANAGE_ALBUMS'
 /** 輸出與匯入網站資料（src/http/site-data.js）要有全部的內容權限：輸出包含未發布的內容，匯入會取代所有內容 */
 // 只包含系統擴充功能：其他擴充功能的資料不在輸出裡，不該因為新增擴充功能就讓原本的管理員不能輸出
 export const SITE_DATA_PERMISSIONS = [
-  ...EXTENSION_METAS.filter((meta) => meta.system).flatMap((meta) => Object.keys(meta.permissions ?? {})),
+  ...EXTENSION_METAS.filter((meta) => meta.system).flatMap((meta) => Object.keys(meta.permissions)),
   'MANAGE_PAGES',
   'MANAGE_SITE_CONFIG',
 ];

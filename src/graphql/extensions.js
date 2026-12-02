@@ -1,6 +1,6 @@
-import { isValidSetting, settingsOf } from '../../web/src/shared/extensionSettings.js';
+import { isObject, isValidSetting, settingDefinition } from '../../web/src/shared/extensionSettings.js';
 import { EXTENSIONS } from '../extensions/index.js';
-import { isExtensionEnabled } from '../extensions/state.js';
+import { extensionStates, isExtensionEnabled } from '../extensions/state.js';
 import { fail, gqlError } from '../lib/errors.js';
 import { withPermission } from '../lib/guards.js';
 
@@ -50,18 +50,8 @@ export function guardExtension(db, extension, resolvers) {
 }
 
 export function createExtensionsResolvers({ db }) {
-  async function list() {
-    const rows = new Map((await db.prepare('SELECT key, enabled, settings FROM extensions').all()).map((row) => [row.key, row]));
-    return EXTENSIONS.map((extension) => ({
-      key: extension.key,
-      label: extension.label,
-      description: extension.description,
-      path: extension.path,
-      system: extension.system,
-      enabled: rows.get(extension.key)?.enabled ?? true,
-      settings: JSON.stringify(settingsOf(extension, rows.get(extension.key)?.settings)),
-    }));
-  }
+  const list = async () => (await extensionStates(db))
+    .map(({ extension, enabled, settings }) => ({ ...extension, enabled, settings: JSON.stringify(settings) }));
 
   return {
     Query: { extensions: list },
@@ -81,9 +71,9 @@ export function createExtensionsResolvers({ db }) {
         } catch {
           fail('設定格式錯誤');
         }
-        if (!changes || typeof changes !== 'object' || Array.isArray(changes)) fail('設定格式錯誤');
+        if (!isObject(changes)) fail('設定格式錯誤');
         for (const [name, value] of Object.entries(changes)) {
-          const definition = extension.settings?.[name] ?? fail(`「${extension.label}」沒有「${name}」這項設定`);
+          const definition = settingDefinition(extension, name) ?? fail(`「${extension.label}」沒有「${name}」這項設定`);
           if (!isValidSetting(definition, value)) fail(`「${definition.label}」的值不正確`);
         }
         // 新的記錄視為啟用，和沒有記錄時一樣

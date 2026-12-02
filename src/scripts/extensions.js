@@ -9,13 +9,12 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { metaProblems } from '../../web/src/shared/extensionSettings.js';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const WEB_DIR = join(ROOT, 'web/src/extensions');
 const SERVER_DIR = join(ROOT, 'src/extensions');
 const FOLDER = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
-const KEY = /^[A-Z][A-Z0-9_]*$/;
-const PATH = /^\/[a-z0-9]+(-[a-z0-9]+)*$/;
 const GENERATED = '// 自動產生，請勿手動修改：新增或移除擴充功能的資料夾後執行 npm run extensions:sync。說明見 docs/extensions.md';
 
 const camel = (folder) => folder.replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase());
@@ -46,18 +45,13 @@ async function readExtensions() {
     server.delete(folder);
 
     const { default: meta } = await import(pathToFileURL(join(WEB_DIR, folder, 'meta.js')));
-    if (!meta || typeof meta !== 'object') {
-      errors.push(`${folder}：meta.js 要 export default 一個物件`);
+    const problems = metaProblems(meta);
+    if (problems.length) {
+      errors.push(...problems.map((problem) => `${folder}：${problem}`));
       continue;
     }
-    if (!KEY.test(meta.key ?? '') || meta.key === 'HOME') errors.push(`${folder}：key 要是英文大寫、數字與底線，且不能是 HOME`);
-    if (!PATH.test(meta.path ?? '')) errors.push(`${folder}：path 要是第一層的網址，例如 /${folder}`);
-    else if (CORE_PATHS.includes(meta.path.slice(1))) errors.push(`${folder}：path ${meta.path} 已經用於核心功能`);
-    if (typeof meta.label !== 'string' || !meta.label.trim()) errors.push(`${folder}：缺少 label`);
-    if (typeof meta.description !== 'string') errors.push(`${folder}：缺少 description`);
-    if (!Number.isFinite(meta.order)) errors.push(`${folder}：order 要是數字`);
-    for (const permission of Object.keys(meta.permissions ?? {})) {
-      if (!KEY.test(permission)) errors.push(`${folder}：權限 ${permission} 要是英文大寫、數字與底線`);
+    if (CORE_PATHS.includes(meta.path.slice(1))) errors.push(`${folder}：path ${meta.path} 已經用於核心功能`);
+    for (const permission of Object.keys(meta.permissions)) {
       if (CORE_PERMISSIONS.includes(permission)) errors.push(`${folder}：權限 ${permission} 是核心的權限`);
       claim('permission', permission, folder);
     }
@@ -83,7 +77,7 @@ function registryFiles(list) {
 // 所有擴充功能的基本資料，依 order 排列（首頁區塊、權限清單、選單都用這個順序）。伺服器與網站共用，只能是純資料
 ${importLines(list, 'meta.js')}
 
-/** 每項是 { key, label, description, path, order, system, permissions }，見各資料夾的 meta.js */
+/** 每項是 { key, label, description, path, order, system, permissions, settings }，見各資料夾的 meta.js */
 export const EXTENSION_METAS = [${names(list)}];
 
 export const extensionMeta = (key) => EXTENSION_METAS.find((meta) => meta.key === key) ?? null;
@@ -149,16 +143,17 @@ export default {
   order: ${order},
   system: false,
   permissions: { MANAGE_${key}: '${label}' },
+  settings: {},
 };
 `,
-    [`web/src/extensions/${folder}/index.js`]: `// ${label}的網站部分：網址與（選填的）首頁區塊。說明見 docs/extensions.md
+    [`web/src/extensions/${folder}/index.js`]: `// ${label}的網站部分：網址與首頁區塊。說明見 docs/extensions.md
 import meta from './meta.js';
 import ${page} from './${page}.vue';
 
 export default {
   ...meta,
   routes: [{ path: meta.path, component: ${page} }],
-  // home: HomeSection,  // 首頁區塊元件（選填）
+  home: null, // 首頁區塊元件
 };
 `,
     [`web/src/extensions/${folder}/${page}.vue`]: `<script setup>
@@ -192,7 +187,7 @@ export default {
   ...meta,
   typeDefs: [${name}TypeDefs],
   createResolvers: [create${pascal(folder)}Resolvers],
-  // 不會改變公開內容的 mutation 名稱（選填）
+  // 不會改變公開內容的 mutation 名稱
   passiveMutations: [],
   staticSite,
 };
@@ -219,7 +214,7 @@ import meta from '../../../web/src/extensions/${folder}/meta.js';
 import { html, listMeta, page } from '../../static-site/template.js';
 
 export default {
-  /** 讀出公開的資料；回傳的物件會傳給 pages、home、info */
+  /** 讀出公開的資料；回傳的物件會傳給 pages、home、info、feed */
   async load() {
     return {};
   },

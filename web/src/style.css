@@ -340,7 +340,7 @@ h2 {
   line-height: 1.6;
 }
 
-.field :is(input, select),
+.field :is(input:where(:not([type='checkbox'])), select),
 .search-bar input {
   min-height: 3rem;
   padding: 0.5rem 0.75rem;
@@ -352,7 +352,7 @@ h2 {
   line-height: 1.6;
 }
 
-.field :is(input, select) {
+.field :is(input:where(:not([type='checkbox'])), select) {
   width: 100%;
 }
 
@@ -393,7 +393,6 @@ h2 {
   border-top: 1px solid var(--line);
 }
 
-.settings-group legend,
 .settings-group__title {
   margin: 0;
   padding: 0;
@@ -402,8 +401,24 @@ h2 {
   font-weight: inherit;
 }
 
-.site-data {
-  margin-top: 2.5rem;
+/* 網站設定的子頁面選單 */
+.settings-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin-bottom: 2rem;
+}
+
+.settings-nav a {
+  padding-block: 0.5rem;
+  color: var(--text-soft);
+  text-decoration: none;
+}
+
+.settings-nav a:hover,
+.settings-nav a.is-current {
+  color: var(--text);
+  box-shadow: inset 0 -3px var(--primary);
 }
 
 /* 沒有 JavaScript 時（伺服器放在 <noscript> 的頁面，見 src/http/noscript.js）：沒有選單按鈕，窄螢幕時選單直接排在頁首底下 */
@@ -1679,47 +1694,6 @@ h2 {
 /* 關閉預覽功能：只留下載連結，收起的預覽也不會載入 */
 [data-documents-preview='false'] .article__body .doc-preview details {
   display: none;
-}
-
-/* 擴充功能頁的細項設定（Extensions.vue） */
-.extension-settings {
-  display: grid;
-  gap: 0.5rem;
-  margin: 0.75rem 0 0;
-  padding: 0.5rem 0.75rem 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
-}
-
-.extension-settings legend {
-  padding-inline: 0.25rem;
-  font-weight: 600;
-}
-
-.extension-settings__item {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 0.75rem;
-  align-items: center;
-}
-
-.extension-settings__item span {
-  display: grid;
-  flex: 1 1 12rem;
-}
-
-.extension-settings__item small {
-  color: var(--text-soft);
-}
-
-.extension-settings__item select {
-  min-height: 2.25rem;
-  padding: 0 0.5rem;
-  border: 2px solid var(--text);
-  border-radius: 0.5rem;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
 }
 
 /* 內文的照片用相簿的樣式顯示 */

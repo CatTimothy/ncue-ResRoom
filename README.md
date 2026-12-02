@@ -53,13 +53,13 @@ API 不在 `http://localhost:4000` 時，啟動前請設定 `API_URL`。
 
 ### 管理內容
 
-按頁首右上角的「登入」會在目前的頁面上開啟登入視窗（舊的 `/login` 網址會回到首頁並開啟視窗），登入後留在原本的頁面。登入後，公告、相簿、照片、文件和頁面都會出現新增、編輯、刪除按鈕。公告和頁面按編輯後，會在原頁面直接切換成編輯模式（網址加上 `?edit=1`，新增時是 `?new=1`）；相簿、照片和文件則用視窗編輯。上傳照片時每張都有自己的說明，預設為檔名；之後在燈箱點說明文字就能直接修改。公告和頁面內文的圖片也一樣（需要該內容的權限），修改時會改寫內文裡的圖片語法；用 HTML 寫的頁面要到編輯畫面改。日期一律以民國輸入，例如 `115/11/04 15:20`。頁面的總覽在「所有頁面」（`/pages`），最上方是頁首選單（需要 `MANAGE_SITE_CONFIG`），下方列出網站功能（首頁、最新消息、活動剪影、文件下載）與所有頁面。有 `MANAGE_PAGES` 權限時，頁首會出現「新增頁面」按鈕。頁面網址的輸入框寫 `test` 會放在 `/pages/test`，開頭加上 `/`（例如 `/test`）會直接放在網站第一層（`pages.root`）；放在第一層時不能用 `announcements`、`photos`、`documents`、`pages`、`settings` 等網站已經用掉的網址（`web/src/shared/navigation.js` 的 `RESERVED_SLUGS`）。編輯頁面時也可以修改網址，頁首選單會跟著改，但其他內容裡連到舊網址的連結不會改。新增的頁面會自動加到主選單的最後，不想放在選單上時，到頁首選單拖到「未加入」。頁面會記錄建立時間（`created_at`）、最後修改時間與最後編輯的帳號；頁面最下方顯示「最後編輯於…，編輯者：…」，編輯者是那個帳號的顯示名稱，沒有設定顯示名稱時只顯示時間（見「登入」）。有 `MANAGE_SITE_CONFIG` 權限時，頁首會出現「網站設定」（`/settings`，頁尾的「編輯頁尾」也連到這裡），可以修改：網站標題（瀏覽器分頁的標題）、標誌、網站圖示（favicon）、標誌旁的名稱、首頁的標題與主視覺圖片、頁尾的聯絡資訊（標題、電話、分機、開放時間、聯絡老師）、主題，以及搜尋引擎與 AI 能否使用網站內容。頁首選單（連結可以是頁面或首頁、最新消息、活動剪影、文件下載，存在 `navigation_links` 資料表）在「所有頁面」編輯。圖片透過 `uploadContentImage` 上傳，按「使用內建圖片」會改回 `web/public` 裡的圖片。Copyright 固定為 CatTimothy（寫在 `web/src/components/SiteFooter.vue`），年份和今日訪問人數由系統產生。帳號用 `npm run create-user -- <username>` 建立。
+按頁首右上角的「登入」會在目前的頁面上開啟登入視窗（舊的 `/login` 網址會回到首頁並開啟視窗），登入後留在原本的頁面。登入後，公告、相簿、照片、文件和頁面都會出現新增、編輯、刪除按鈕。公告和頁面按編輯後，會在原頁面直接切換成編輯模式（網址加上 `?edit=1`，新增時是 `?new=1`）；相簿、照片和文件則用視窗編輯。上傳照片時每張都有自己的說明，預設為檔名；之後在燈箱點說明文字就能直接修改。公告和頁面內文的圖片也一樣（需要該內容的權限），修改時會改寫內文裡的圖片語法；用 HTML 寫的頁面要到編輯畫面改。日期一律以民國輸入，例如 `115/11/04 15:20`。頁面的總覽在「所有頁面」（`/pages`），最上方是頁首選單（需要 `MANAGE_SITE_CONFIG`），下方列出網站功能（首頁、最新消息、活動剪影、文件下載）與所有頁面。有 `MANAGE_PAGES` 權限時，頁首會出現「新增頁面」按鈕。頁面網址的輸入框寫 `test` 會放在 `/pages/test`，開頭加上 `/`（例如 `/test`）會直接放在網站第一層（`pages.root`）；放在第一層時不能用 `announcements`、`photos`、`documents`、`pages`、`settings` 等網站已經用掉的網址（`web/src/shared/navigation.js` 的 `RESERVED_SLUGS`）。編輯頁面時也可以修改網址，頁首選單會跟著改，但其他內容裡連到舊網址的連結不會改。新增的頁面會自動加到主選單的最後，不想放在選單上時，到頁首選單拖到「未加入」。頁面會記錄建立時間（`created_at`）、最後修改時間與最後編輯的帳號；頁面最下方顯示「最後編輯於…，編輯者：…」，編輯者是那個帳號的顯示名稱，沒有設定顯示名稱時只顯示時間（見「登入」）。有 `MANAGE_SITE_CONFIG` 權限時，頁首會出現「網站設定」（`/settings`，頁尾的「編輯頁尾」連到其中的頁尾設定），分成網站、首頁、頁尾、主題、搜尋引擎與 AI、網站資料幾個子頁面（`web/src/views/settings/index.js`），可以修改：網站標題（瀏覽器分頁的標題）、標誌、網站圖示（favicon）、標誌旁的名稱、首頁的標題與主視覺圖片、頁尾的聯絡資訊（標題、電話、分機、開放時間、聯絡老師）、主題，以及搜尋引擎與 AI 能否使用網站內容。頁首選單（連結可以是頁面或首頁、最新消息、活動剪影、文件下載，存在 `navigation_links` 資料表）在「所有頁面」編輯。圖片透過 `uploadContentImage` 上傳，按「使用內建圖片」會改回 `web/public` 裡的圖片。Copyright 固定為 CatTimothy（寫在 `web/src/components/SiteFooter.vue`），年份和今日訪問人數由系統產生。帳號用 `npm run create-user -- <username>` 建立。
 
 公告和頁面使用像文書處理器的文字編輯器（Tiptap，`web/src/components/RichTextEditor.vue`，只在管理員開啟時下載）：直接看到排版後的樣子，工具列有段落樣式（內文、標題）、粗體、斜體、刪除線、連結、項目符號、編號、引言、分隔線、圖片、文件與表格。存檔仍是 Markdown，格式定義在 `web/src/lib/richText.js`；只提供 Markdown 寫得出來、網站也會顯示的格式，所以沒有底線、文字顏色與對齊。頁面也可以在編輯畫面改選 HTML，改用純文字的輸入框（切換格式不會轉換已輸入的內容）。工具列的「圖片」、把圖片拖進內容區或貼上，都會自動上傳並插入圖片。有 `MANAGE_DOCUMENTS` 權限且文件下載功能啟用時，工具列還有「文件」，也可以把文件拖進內容區（拖曳時游標會標示插入的位置）：文件會透過 `uploadDocument` 上傳並插入下載連結，同時列在「文件下載」頁；在該頁刪除文件後，內容裡的連結會失效。沒有任何公告、頁面或網站設定引用（`schema.sql` 的 `image_references`）、且超過 1 天的圖片，會在下次上傳內文圖片時清除。
 
 ### 網站資料的輸出與匯入
 
-網站設定頁最下方的「網站資料」可以把網站輸出成一個 ZIP 檔，或匯入這樣的檔案，用來備份、直接修改後再匯入，或搬到另一個網站。需要帳號管理以外的所有權限（`src/lib/permissions.js` 的 `SITE_DATA_PERMISSIONS`），因為輸出包含未發布的內容，匯入會取代內容。也可以直接呼叫：`GET /site-data` 下載，`POST /site-data`（請求內容就是 ZIP 檔本身）匯入，都要帶登入的 cookie。
+網站設定的「網站資料」（`/settings/data`）可以把網站輸出成一個 ZIP 檔，或匯入這樣的檔案，用來備份、直接修改後再匯入，或搬到另一個網站。需要帳號管理以外的所有權限（`src/lib/permissions.js` 的 `SITE_DATA_PERMISSIONS`），因為輸出包含未發布的內容，匯入會取代內容。也可以直接呼叫：`GET /site-data` 下載，`POST /site-data`（請求內容就是 ZIP 檔本身）匯入，都要帶登入的 cookie。
 
 按「輸出網站資料」會開啟視窗（`web/src/components/ExportSiteDataDialog.vue`），勾選要輸出的項目（`web/src/shared/siteDataParts.js`，直接呼叫時寫成 `GET /site-data?parts=pages,announcements`，沒寫時是帳號以外的所有項目）：頁面（`pages`）、公告（`announcements`）、相簿與照片（`albums`）、文件（`documents`）、網站設定與頁首選單（`config`）、擴充功能的啟用狀態（`extensions`）、訪問統計（`visits`）、帳號與密碼（`users`）。
 
@@ -77,7 +77,7 @@ site-config.json            網站設定，欄位名稱同 GraphQL；"images": {
 navigation.json             頁首選單 { "utility": [{ "service": "HOME" }, { "page": "map" }], "main": [...] }
 visits.json                 每日訪問人數
 users.json                  帳號 [{ "username", "displayName", "permissions", "passwordHash" }]
-extensions.json             擴充功能的啟用狀態 { "PHOTOS": false }；沒有列出的視為啟用
+extensions.json             擴充功能的狀態 { "PHOTOS": { "enabled": false, "settings": {} } }；沒有列出的視為啟用
 pages/<slug>.md 或 .html     頁面；開頭的 front matter 寫 title、path（/about 在第一層，沒寫或 /pages/about 在 /pages 底下）、createdAt、updatedBy
 announcements/<名稱>.md      公告；front matter 寫 title、publishedAt、unit、deadline、contactPerson、extension 等
 albums/<資料夾>/             一本相簿；album.json 寫 name、eventDate 和每張照片的說明（沒寫的用檔名）
@@ -125,6 +125,7 @@ title: 資源教室簡介
 - 每個公開頁面的 `<head>`：這一頁的描述（取內文開頭）、`canonical` 網址、Open Graph 與 Twitter 分享資訊，以及 JSON-LD 結構化資料（首頁是 `WebSite` 與 `Organization`，公告是 `NewsArticle`，相簿是 `ImageGallery`，其他是 `WebPage`，並附上 `BreadcrumbList`）。不是公開頁面的網址（例如 `/settings`）加上 `noindex`。
 - `/sitemap.xml`：所有公開頁面與最後修改時間。`/robots.txt`：允許所有爬蟲（包含 AI），但不收錄管理畫面與 API，並指向 sitemap，也用註解指向 `llms.txt` 與 `llms-full.txt`。其中的 `Content-Signal` 宣告內容能否用於搜尋、AI 回答與 AI 訓練，格式見 [contentsignals.org](https://contentsignals.org/)；在網站設定的「搜尋引擎與 AI」各自選擇允許（預設）、不允許或不表態。`Content-Signal` 只是宣告，不會阻擋爬蟲。
 - `/llms.txt`：給 AI 工具的網站摘要（聯絡資訊、每頁一行連結與描述、文件清單）；`/llms-full.txt`：所有頁面與公告的全文。格式見 [llmstxt.org](https://llmstxt.org/)。在網站設定關閉「提供 llms.txt」後，兩個網址都回傳 404，`robots.txt` 與 `<head>` 也不再指向它們。
+- `/announcements/rss.xml`：最新消息的 RSS（`src/http/rss.js`），只有已發布的公告。在「擴充功能」頁按最新消息的「設定」，可以開啟或關閉、調整公告數量，以及選擇提供全文或摘要。其他擴充功能也可以提供 RSS，見 [擴充功能開發說明](docs/extensions.md)。下載的靜態網站沒有 RSS。
 - 網址的開頭用 `SITE_URL`（例如 `https://resroom.example.edu.tw`）；沒有設定時依請求的 `Host` 與 `X-Forwarded-Proto`。上線時建議設定，避免反向代理的設定影響 canonical 網址。
 - 不想讓 AI 爬蟲讀取時，在網站設定開啟「阻擋 AI 爬蟲」，`robots.txt` 會對 `web/src/shared/aiCrawlers.js` 列出的爬蟲（`GPTBot`、`ClaudeBot` 等）加上 `Disallow: /`；是否遵守由爬蟲決定。
 

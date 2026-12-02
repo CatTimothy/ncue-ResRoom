@@ -25,7 +25,7 @@ const rootTypeDefs = /* GraphQL */ `
 // 頁面的編輯者（顯示名稱）只顯示在有 JavaScript 的畫面，所以帳號的 mutation 都算在這裡
 const NON_CONTENT_MUTATIONS = new Set([
   'login', 'logout', 'changePassword', 'createUser', 'setUserPermissions', 'setDisplayName', 'deleteUser', 'recordVisit',
-  ...EXTENSIONS.flatMap((extension) => extension.passiveMutations ?? []),
+  ...EXTENSIONS.flatMap((extension) => extension.passiveMutations),
 ]);
 
 /** Yoga 的 plugin：會改變內容的 mutation 執行完後通知 */

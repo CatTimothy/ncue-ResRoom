@@ -11,7 +11,7 @@ export const siteDataUrl = (parts) => `${SITE_DATA_URL}?parts=${parts.join(',')}
 
 /** 和 src/lib/permissions.js 的 SITE_DATA_PERMISSIONS 一致：系統擴充功能的權限，加上頁面與網站設定 */
 export const SITE_DATA_PERMISSIONS = [
-  ...EXTENSION_METAS.filter((meta) => meta.system).flatMap((meta) => Object.keys(meta.permissions ?? {})),
+  ...EXTENSION_METAS.filter((meta) => meta.system).flatMap((meta) => Object.keys(meta.permissions)),
   'MANAGE_PAGES',
   'MANAGE_SITE_CONFIG',
 ];

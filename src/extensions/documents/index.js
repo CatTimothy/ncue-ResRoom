@@ -7,5 +7,6 @@ export default {
   ...meta,
   typeDefs: [documentsTypeDefs],
   createResolvers: [createDocumentsResolvers],
+  passiveMutations: [],
   staticSite,
 };

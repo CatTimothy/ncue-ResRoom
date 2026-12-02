@@ -1,11 +1,12 @@
 <script setup>
-import { ref } from 'vue';
-import { can, saveExtensionSettings, setExtensionEnabled, userChecked } from '../lib/api.js';
-import { extensionSettings, extensionStates } from '../lib/siteConfig.js';
+import { ref, useTemplateRef } from 'vue';
+import ExtensionSettingsDialog from '../components/ExtensionSettingsDialog.vue';
+import { can, setExtensionEnabled, userChecked } from '../lib/api.js';
+import { extensionStates } from '../lib/siteConfig.js';
 import { extensionMeta } from '../extensions/meta.js';
 
-/** 擴充功能 meta.js 定義的細項設定 [[名稱, 定義]] */
-const settingsOf = (extension) => Object.entries(extensionMeta(extension.key)?.settings ?? {});
+const settingsDialog = useTemplateRef('settingsDialog');
+const hasSettings = (extension) => Object.keys(extensionMeta(extension.key)?.settings ?? {}).length > 0;
 
 const busy = ref(null);
 const error = ref('');
@@ -17,19 +18,6 @@ async function toggle(extension) {
   error.value = '';
   try {
     await setExtensionEnabled(extension.key, enabled, extension.label);
-  } catch (reason) {
-    error.value = reason.message;
-  } finally {
-    busy.value = null;
-  }
-}
-
-/** 改了一項細項設定就儲存 */
-async function saveSetting(extension, name, value) {
-  busy.value = extension.key;
-  error.value = '';
-  try {
-    await saveExtensionSettings(extension.key, { [name]: value }, extension.label);
   } catch (reason) {
     error.value = reason.message;
   } finally {
@@ -61,26 +49,18 @@ async function saveSetting(extension, name, value) {
               <br />
               {{ extension.path }}，{{ extension.system ? '系統擴充功能' : '擴充功能' }}，{{ extension.enabled ? '啟用中' : '已停用' }}
             </small>
-            <fieldset v-if="settingsOf(extension).length" class="extension-settings" :disabled="busy !== null">
-              <legend>細項設定</legend>
-              <label v-for="[name, setting] in settingsOf(extension)" :key="name" class="extension-settings__item">
-                <input
-                  v-if="!setting.options"
-                  type="checkbox"
-                  :checked="extensionSettings(extension.key)[name]"
-                  @change="saveSetting(extension, name, $event.target.checked)"
-                />
-                <span>
-                  <strong>{{ setting.label }}</strong>
-                  <small v-if="setting.description">{{ setting.description }}</small>
-                </span>
-                <select v-if="setting.options" :value="extensionSettings(extension.key)[name]" @change="saveSetting(extension, name, $event.target.value)">
-                  <option v-for="(optionLabel, value) in setting.options" :key="value" :value="value">{{ optionLabel }}</option>
-                </select>
-              </label>
-            </fieldset>
           </div>
           <div class="row-actions">
+            <button
+              v-if="hasSettings(extension)"
+              type="button"
+              class="button button--small button--quiet"
+              :disabled="busy !== null"
+              :aria-label="`設定：${extension.label}`"
+              @click="settingsDialog.open(extension.key)"
+            >
+              設定
+            </button>
             <button
               type="button"
               class="button button--small"
@@ -94,6 +74,7 @@ async function saveSetting(extension, name, value) {
           </div>
         </li>
       </ul>
+      <ExtensionSettingsDialog ref="settingsDialog" />
     </section>
   </div>
 </template>
