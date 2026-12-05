@@ -185,7 +185,7 @@ test('users never expose the password hash', async () => {
   const columns = await app.db.prepare(`
     SELECT column_name FROM information_schema.columns WHERE table_name = 'users' ORDER BY ordinal_position
   `).all();
-  assert.deepEqual(columns.map((c) => c.columnName), ['username', 'password_hash', 'permissions', 'display_name']);
+  assert.deepEqual(columns.map((c) => c.columnName), ['username', 'password_hash', 'permissions', 'display_name', 'disabled']);
 });
 
 test('the web app knows every permission', () => {
@@ -397,4 +397,34 @@ test('guessing the current password is rate limited', async () => {
     assert.match((await gql(CHANGE_PASSWORD, { c: 'wrong-password-000', n: NEW }, headers)).errors[0].message, /不正確/);
   }
   assert.equal((await gql(CHANGE_PASSWORD, { c: PASSWORD, n: NEW }, headers)).errors[0].extensions.code, 'TOO_MANY_REQUESTS');
+});
+
+test('user managers can disable and re-enable other accounts', async () => {
+  const SET_DISABLED = 'mutation ($u: String!, $d: Boolean!) { setUserDisabled(username: $u, disabled: $d) { username disabled permissions } }';
+  const victim = await loginWith('to.disable', ['MANAGE_PAGES']);
+  assert.equal((await gql(SET_DISABLED, { u: USER.username, d: true }, victim)).errors[0].extensions.code, 'FORBIDDEN');
+  assert.match((await gql(SET_DISABLED, { u: USER.username, d: true })).errors[0].message, /自己/);
+  assert.match((await gql(SET_DISABLED, { u: 'nobody.here', d: true })).errors[0].message, /找不到/);
+
+  // 停用：立刻登出，不能再登入；密碼錯誤時的訊息和一般失敗相同
+  const disabled = (await gql(SET_DISABLED, { u: 'to.disable', d: true })).data.setUserDisabled;
+  assert.deepEqual(disabled, { username: 'to.disable', disabled: true, permissions: ['MANAGE_PAGES'] });
+  assert.equal((await gql('{ me { username } }', {}, victim)).data.me, null);
+  const refused = await login('to.disable', PASSWORD);
+  assert.equal(refused.errors[0].extensions.code, 'ACCOUNT_DISABLED');
+  assert.equal(refused.setCookie, null);
+  assert.equal((await login('to.disable', 'wrong-password-000')).errors[0].extensions.code, 'BAD_CREDENTIALS');
+  const listed = (await gql('{ users { username disabled } }')).data.users;
+  assert.equal(listed.find((u) => u.username === 'to.disable').disabled, true);
+
+  // 再啟用：權限保留，可以登入
+  assert.equal((await gql(SET_DISABLED, { u: 'to.disable', d: false })).data.setUserDisabled.disabled, false);
+  const again = await login('to.disable', PASSWORD);
+  assert.deepEqual((await gql('{ me { permissions } }', {}, again.headers)).data.me.permissions, ['MANAGE_PAGES']);
+
+  // CLI 重設密碼也會重新啟用，作為找回帳號的方法
+  await gql(SET_DISABLED, { u: 'to.disable', d: true });
+  await saveUser(app.db, 'to.disable', PASSWORD);
+  assert.ok((await login('to.disable', PASSWORD)).user);
+  await gql(DELETE_USER, { u: 'to.disable' });
 });

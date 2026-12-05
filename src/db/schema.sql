@@ -100,6 +100,9 @@ END $$;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name TEXT NOT NULL DEFAULT ''
   CONSTRAINT users_display_name_check CHECK (char_length(display_name) <= 50);
 
+-- 停用的帳號不能登入，原本的登入狀態也立刻失效；資料與權限保留，可以再啟用
+ALTER TABLE users ADD COLUMN IF NOT EXISTS disabled BOOLEAN NOT NULL DEFAULT false;
+
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash BYTEA PRIMARY KEY,
   username   TEXT NOT NULL REFERENCES users (username) ON DELETE CASCADE,

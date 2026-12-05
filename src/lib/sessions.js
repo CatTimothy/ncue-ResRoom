@@ -17,7 +17,7 @@ export function createSessions({ db, production }) {
       const tokenHash = hashToken(token);
       const user = await db.prepare(`
         SELECT users.* FROM sessions JOIN users USING (username)
-        WHERE sessions.token_hash = $1 AND sessions.expires_at > now()
+        WHERE sessions.token_hash = $1 AND sessions.expires_at > now() AND NOT users.disabled
       `).get(tokenHash);
       return user ? { user, tokenHash } : { user: null, tokenHash: null };
     },

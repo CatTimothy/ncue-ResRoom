@@ -345,7 +345,7 @@ export async function importSiteData(file, onProgress = () => {}) {
 }
 
 // 登入
-const USER_FIELDS = 'username displayName permissions usesDefaultPassword';
+const USER_FIELDS = 'username displayName permissions usesDefaultPassword disabled';
 
 export async function loadCurrentUser() {
   try {
@@ -404,6 +404,13 @@ export const setUserPermissions = (username, permissions) => query(
     setUserPermissions(username: $username, permissions: $permissions) { ${USER_FIELDS} }
   }`,
   { username, permissions },
+);
+
+export const setUserDisabled = (username, disabled) => query(
+  `mutation ($username: String!, $disabled: Boolean!) {
+    setUserDisabled(username: $username, disabled: $disabled) { ${USER_FIELDS} }
+  }`,
+  { username, disabled },
 );
 
 /** 對方編輯過的頁面不再顯示編輯者，所以要清除快取 */

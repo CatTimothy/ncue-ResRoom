@@ -77,13 +77,13 @@ export async function defaultPasswordUsers(db) {
   return users.filter((_, index) => flags[index]).map((user) => user.username);
 }
 
-/** 建立使用者（有全部權限）；已存在時重設密碼並登出其所有裝置，權限不變。供 CLI 使用。 */
+/** 建立使用者（有全部權限）；已存在時重設密碼、重新啟用並登出其所有裝置，權限不變。供 CLI 使用。 */
 export async function saveUser(db, username, password) {
   checkPasswordStrength(password);
   await db.prepare(`
     WITH saved AS (
       INSERT INTO users (username, password_hash, permissions) VALUES ($1, $2, $3)
-      ON CONFLICT (username) DO UPDATE SET password_hash = excluded.password_hash
+      ON CONFLICT (username) DO UPDATE SET password_hash = excluded.password_hash, disabled = false
       RETURNING username
     )
     DELETE FROM sessions WHERE username IN (SELECT username FROM saved)

@@ -1,6 +1,6 @@
 <script setup>
 import { ref, useTemplateRef, watch } from 'vue';
-import { currentUser, deleteUser, fetchUsers } from '../lib/api.js';
+import { currentUser, deleteUser, fetchUsers, setUserDisabled } from '../lib/api.js';
 import { confirmDelete } from '../lib/page.js';
 import { permissionsText } from '../shared/permissions.js';
 import AddUserDialog from './AddUserDialog.vue';
@@ -29,6 +29,22 @@ async function reloadWith(message) {
   success.value = message;
 }
 
+const busy = ref('');
+
+async function toggleDisabled(user) {
+  busy.value = user.username;
+  listError.value = '';
+  success.value = '';
+  try {
+    await setUserDisabled(user.username, !user.disabled);
+    await reloadWith(user.disabled ? `已啟用 ${user.username}。` : `已停用 ${user.username}，對方已被登出。`);
+  } catch (failure) {
+    listError.value = failure.message;
+  } finally {
+    busy.value = '';
+  }
+}
+
 const remove = (user) => confirmDelete(
   `確定要刪除帳號「${user.username}」嗎？對方會立刻被登出，編輯過的頁面會保留。`,
   () => deleteUser(user.username),
@@ -47,6 +63,7 @@ const remove = (user) => confirmDelete(
       <li v-for="user in users" :key="user.username">
         <div>
           {{ user.displayName ? `${user.displayName}（${user.username}）` : user.username }}<template v-if="user.username === currentUser?.username">（你）</template>
+          <span v-if="user.disabled" class="tag">已停用</span>
           <span v-if="user.usesDefaultPassword" class="tag tag--warning">使用預設密碼</span><br />
           <small>{{ permissionsText(user.permissions) }}</small>
         </div>
@@ -57,6 +74,13 @@ const remove = (user) => confirmDelete(
             :aria-label="`編輯帳號 ${user.username}`"
             @click="editDialog.open(user)"
           >編輯</button>
+          <button
+            type="button"
+            class="button button--small button--quiet"
+            :aria-label="`${user.disabled ? '啟用' : '停用'}帳號 ${user.username}`"
+            :disabled="busy === user.username"
+            @click="toggleDisabled(user)"
+          >{{ user.disabled ? '啟用' : '停用' }}</button>
           <button
             type="button"
             class="button button--small button--quiet"

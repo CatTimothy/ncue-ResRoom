@@ -305,7 +305,7 @@ test('users never expose the password hash', async () => {
   const columns = await app.db.prepare(`
     SELECT column_name FROM information_schema.columns WHERE table_name = 'users' ORDER BY ordinal_position
   `).all();
-  assert.deepEqual(columns.map((c) => c.columnName), ['username', 'password_hash', 'permissions', 'display_name']);
+  assert.deepEqual(columns.map((c) => c.columnName), ['username', 'password_hash', 'permissions', 'display_name', 'disabled']);
 });
 
 const SAVE_CONFIG_FROM_CURRENT = 'mutation { saveSiteConfig(input: { siteTitle: "t", logoText: "", campusAlt: "a", heroPrefix: "", heroTitle: "t", heroText: "", footerTitle: "標題", phone: "bad", extension: "", hours: "", teachers: [], defaultTheme: SYSTEM, lightTheme: {}, darkTheme: {}, signalSearch: YES, signalAiInput: YES, signalAiTrain: YES, serveLlmsTxt: true, blockAiCrawlers: false }) { phone } }';

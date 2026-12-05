@@ -49,10 +49,11 @@ function userRows(users) {
       password_hash: user.passwordHash,
       permissions: normalizePermissions(Array.isArray(user.permissions) ? user.permissions : []),
       display_name: typeof user.displayName === 'string' ? user.displayName : '',
+      disabled: user.disabled === true,
     };
   });
   // 至少要有一個帳號能管理帳號，否則匯入後沒有人能再新增帳號或更改權限
-  if (!rows.some((row) => row.permissions.includes('MANAGE_USERS'))) fail('users.json 裡至少要有一個有帳號管理權限的帳號');
+  if (!rows.some((row) => row.permissions.includes('MANAGE_USERS') && !row.disabled)) fail('users.json 裡至少要有一個有帳號管理權限、沒有停用的帳號');
   return rows;
 }
 

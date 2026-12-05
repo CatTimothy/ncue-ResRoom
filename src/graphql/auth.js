@@ -15,6 +15,8 @@ export const authTypeDefs = /* GraphQL */ `
     permissions: [Permission!]!
     "密碼是公開的預設密碼（src/lib/password.js 的 DEFAULT_USER），應該立刻更改"
     usesDefaultPassword: Boolean!
+    "停用的帳號不能登入"
+    disabled: Boolean!
   }
 
   extend type Query {
@@ -37,6 +39,8 @@ export const authTypeDefs = /* GraphQL */ `
     setUserPermissions(username: String!, permissions: [Permission!]!): User!
     "需要 MANAGE_USERS，不能刪除自己。對方會立刻被登出；對方編輯過的頁面保留，但不再顯示編輯者"
     deleteUser(username: String!): Boolean!
+    "需要 MANAGE_USERS，不能停用自己。停用時對方會立刻被登出；資料與權限保留，可以再啟用"
+    setUserDisabled(username: String!, disabled: Boolean!): User!
   }
 `;
 
@@ -87,6 +91,8 @@ export function createAuthResolvers({ db, sessions }) {
           else await hashPassword(password);
         }
         if (!valid) throw gqlError('帳號或密碼錯誤', 'BAD_CREDENTIALS');
+        // 密碼正確才說明帳號已停用，不透露帳號是否存在
+        if (user.disabled) throw gqlError('這個帳號已停用，請聯絡管理員', 'ACCOUNT_DISABLED');
 
         attempts.delete(key);
         await sessions.start(user.username, context.res);
@@ -144,7 +150,7 @@ export function createAuthResolvers({ db, sessions }) {
           // 鎖住操作者：兩個人同時移除對方的帳號管理權限時，只有一個會成功，不會變成沒有人能管理帳號
           const user = await db.prepare(`
             UPDATE users SET permissions = $2 WHERE username = $1 AND EXISTS (
-              SELECT 1 FROM users WHERE username = $3 AND 'MANAGE_USERS' = ANY (permissions) FOR SHARE
+              SELECT 1 FROM users WHERE username = $3 AND 'MANAGE_USERS' = ANY (permissions) AND NOT disabled FOR SHARE
             )
             RETURNING *
           `).get(username, normalizePermissions(permissions), context.user.username);
@@ -156,10 +162,27 @@ export function createAuthResolvers({ db, sessions }) {
           // 和 setUserPermissions 一樣鎖住操作者：兩個人同時刪除對方時，只有一個會成功
           const { changes } = await db.prepare(`
             DELETE FROM users WHERE username = $1 AND EXISTS (
-              SELECT 1 FROM users WHERE username = $2 AND 'MANAGE_USERS' = ANY (permissions) FOR SHARE
+              SELECT 1 FROM users WHERE username = $2 AND 'MANAGE_USERS' = ANY (permissions) AND NOT disabled FOR SHARE
             )
           `).run(username, context.user.username);
           return changes > 0 || fail(`找不到帳號「${username}」`);
+        },
+
+        async setUserDisabled(_, { username, disabled }, context) {
+          if (username === context.user.username) fail('不能停用自己的帳號');
+          // 和 setUserPermissions 一樣鎖住操作者：兩個人同時停用對方時，只有一個會成功
+          const user = await db.prepare(`
+            WITH updated AS (
+              UPDATE users SET disabled = $2 WHERE username = $1 AND EXISTS (
+                SELECT 1 FROM users WHERE username = $3 AND 'MANAGE_USERS' = ANY (permissions) AND NOT disabled FOR SHARE
+              )
+              RETURNING *
+            ), signed_out AS (
+              DELETE FROM sessions WHERE $2 AND username IN (SELECT username FROM updated)
+            )
+            SELECT * FROM updated
+          `).get(username, disabled, context.user.username);
+          return user ?? fail(`找不到帳號「${username}」`);
         },
       }),
     },
