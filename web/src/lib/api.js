@@ -49,6 +49,7 @@ async function send(init) {
   }
   if (response.status === 401) throw sessionExpired();
   if (response.status === 413) throw new Error('內容太大，請縮短後再試一次。');
+  if (response.status === 403) throw new Error('沒有權限，或上傳連結已失效、過期或已達上限。');
   if (!response.ok) throw new Error(`伺服器發生錯誤（${response.status}），請稍後再試一次。`);
   const { data, errors } = await response.json();
   if (errors?.[0].extensions?.code === 'UNAUTHENTICATED') throw sessionExpired();
@@ -65,12 +66,12 @@ export function query(text, variables) {
 }
 
 /** 上傳單一檔案；variables 不含 file */
-function sendFile(text, variables, file) {
+function sendFile(text, variables, file, headers = {}) {
   const body = new FormData();
   body.append('operations', JSON.stringify({ query: text, variables: { ...variables, file: null } }));
   body.append('map', JSON.stringify({ 0: ['variables.file'] }));
   body.append('0', file);
-  return send({ body });
+  return send({ body, headers });
 }
 
 async function changed(request, message) {
@@ -245,6 +246,39 @@ export const updatePhoto = ({ id, alt, albumId }) => mutate(
 );
 
 export const deletePhoto = deleter('deletePhoto', '照片已刪除');
+
+// 分享上傳連結：讓沒有帳號的人上傳照片到相簿（src/extensions/photos/upload-links.js）
+const UPLOAD_LINK_FIELDS = 'id albumId createdBy createdAt expiresAt maxUploads uploadCount';
+
+export const fetchUploadLinks = (albumId) => query(
+  `query ($albumId: ID!) { albumUploadLinks(albumId: $albumId) { ${UPLOAD_LINK_FIELDS} } }`,
+  { albumId },
+);
+
+/** 回傳 { link, token }；權杖只有這次拿得到 */
+export const createUploadLink = ({ albumId, days, maxUploads }) => query(
+  `mutation ($albumId: ID!, $days: Int, $maxUploads: Int) {
+    createAlbumUploadLink(albumId: $albumId, days: $days, maxUploads: $maxUploads) { token link { ${UPLOAD_LINK_FIELDS} } }
+  }`,
+  { albumId, days, maxUploads },
+);
+
+export const deleteUploadLink = (id) => query('mutation ($id: ID!) { deleteAlbumUploadLink(id: $id) }', { id });
+
+export const uploadLinkUrl = (token) => `${window.location.origin}/photos/upload/${token}`;
+
+/** 上傳頁的資訊；連結無效時是 null */
+export const fetchUploadLinkInfo = (token) => query(
+  'query ($token: String!) { albumUploadLink(token: $token) { albumName eventDate expiresAt remaining } }',
+  { token },
+);
+
+export const uploadPhotoWithLink = (token, file, alt) => sendFile(
+  'mutation ($token: String!, $file: File!, $alt: String!) { uploadPhotoWithLink(token: $token, file: $file, alt: $alt) { id } }',
+  { token, alt },
+  file,
+  { 'X-Upload-Token': token },
+);
 
 // 頁面
 export const fetchPages = () => query('{ pages { slug title root createdAt updatedAt } }');

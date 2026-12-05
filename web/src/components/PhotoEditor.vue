@@ -85,7 +85,7 @@ defineExpose({ open });
       <input
         :key="fileInputKey"
         type="file"
-        accept="image/*"
+        accept="image/*,.dng"
         multiple
         :required="!items.length"
         :disabled="busy"

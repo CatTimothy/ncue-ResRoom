@@ -212,6 +212,21 @@ CREATE TABLE IF NOT EXISTS albums (
 -- 隱藏的相簿只有管理相簿的人看得到，不公開列出
 ALTER TABLE albums ADD COLUMN IF NOT EXISTS hidden BOOLEAN NOT NULL DEFAULT false;
 
+-- 分享給沒有帳號的人上傳照片到相簿的連結；只存權杖的雜湊，連結在建立時顯示一次
+CREATE TABLE IF NOT EXISTS album_upload_links (
+  id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  token_hash   BYTEA NOT NULL UNIQUE,
+  album_id     BIGINT NOT NULL REFERENCES albums (id) ON DELETE CASCADE,
+  created_by   TEXT REFERENCES users (username) ON DELETE SET NULL,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at   TIMESTAMPTZ NOT NULL,
+  max_uploads  INTEGER NOT NULL,
+  upload_count INTEGER NOT NULL DEFAULT 0,
+  CONSTRAINT album_upload_links_max_uploads_check CHECK (max_uploads BETWEEN 1 AND 1000),
+  CONSTRAINT album_upload_links_upload_count_check CHECK (upload_count BETWEEN 0 AND max_uploads)
+);
+CREATE INDEX IF NOT EXISTS album_upload_links_album_id_idx ON album_upload_links (album_id);
+
 -- 升級舊版 albums：發布時間改成活動日期，舊資料沿用發布當天（台灣時區）
 DO $$
 BEGIN

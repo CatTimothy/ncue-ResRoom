@@ -5,6 +5,7 @@ import { can, deleteAlbum, fetchAlbum } from '../../lib/api.js';
 import AlbumEditor from './AlbumEditor.vue';
 import AlbumHeader from './AlbumHeader.vue';
 import AlbumPhotos from './AlbumPhotos.vue';
+import UploadLinksDialog from './UploadLinksDialog.vue';
 import ItemStatus from '../../components/ItemStatus.vue';
 import { albumDeleteQuestion } from '../../shared/format.js';
 import { confirmDelete } from '../../lib/page.js';
@@ -14,6 +15,7 @@ const props = defineProps({ id: { type: String, required: true } });
 
 const router = useRouter();
 const editor = useTemplateRef('editor');
+const uploadLinks = useTemplateRef('uploadLinks');
 
 const state = useCachedItem(
   () => `album:${props.id}`,
@@ -42,10 +44,14 @@ const remove = () => confirmDelete(
 
     <template v-if="status === 'ready'">
       <AlbumHeader :album="album" @edit="editor.open(album)" @remove="remove" />
+      <div v-if="can('MANAGE_ALBUMS')" class="admin-bar">
+        <button type="button" class="button button--small button--quiet" @click="uploadLinks.open()">分享上傳連結</button>
+      </div>
       <div>
         <AlbumPhotos :album-id="id" />
       </div>
       <AlbumEditor v-if="can('MANAGE_ALBUMS')" ref="editor" />
+      <UploadLinksDialog v-if="can('MANAGE_ALBUMS')" ref="uploadLinks" :album-id="id" />
     </template>
   </div>
 </template>

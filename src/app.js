@@ -23,7 +23,7 @@ export async function createApp({ databaseUrl, dataDir, publicDir = null, produc
 
   const graphql = createGraphQLHandler({ db, storage, sessions, production, allowedOrigins, onContentChange });
   const serveFile = createFileHandler({ db, storage });
-  const checkRequest = createRequestGuard({ sessions, allowedOrigins });
+  const checkRequest = createRequestGuard({ db, sessions, allowedOrigins });
   const siteData = createSiteDataHandler({ db, storage, sessions, allowedOrigins, onContentChange });
   const staticSite = createStaticSiteHandler({ db, storage, sessions, publicDir });
   const serveStatic = publicDir && createStaticHandler(publicDir, { noscript, siteUrl });

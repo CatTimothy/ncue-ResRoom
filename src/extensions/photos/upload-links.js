@@ -1,0 +1,118 @@
+// 分享上傳連結：讓沒有帳號的人在期限內上傳照片到指定的相簿。
+// 連結裡的權杖只在建立時回傳一次，資料庫只存雜湊；請求檢查（src/http/request-guard.js）用 X-Upload-Token 標頭放行上傳
+import { createHash, randomBytes } from 'node:crypto';
+import { fail, gqlError } from '../../lib/errors.js';
+import { requirePermission, withPermission } from '../../lib/guards.js';
+
+const hashToken = (token) => createHash('sha256').update(token).digest();
+
+/** 經由上傳連結上傳的單一檔案上限；有帳號的人上傳照片不限大小 */
+export const MAX_LINK_UPLOAD_BYTES = 100 * 1024 * 1024;
+
+const VALID = 'expires_at > now() AND upload_count < max_uploads';
+
+/** 權杖目前可以上傳嗎；請求檢查在解析內容之前呼叫 */
+export async function uploadTokenAllows(db, token) {
+  if (typeof token !== 'string' || token.length > 100) return false;
+  return Boolean(await db.prepare(`SELECT 1 FROM album_upload_links WHERE token_hash = $1 AND ${VALID}`).get(hashToken(token)));
+}
+
+export const uploadLinksTypeDefs = /* GraphQL */ `
+  type AlbumUploadLink {
+    id: ID!
+    albumId: ID!
+    "建立的帳號；帳號刪除後為 null"
+    createdBy: String
+    createdAt: String!
+    expiresAt: String!
+    maxUploads: Int!
+    uploadCount: Int!
+  }
+
+  type CreatedAlbumUploadLink {
+    link: AlbumUploadLink!
+    "連結的權杖，只在建立時回傳這一次；網址是 /photos/upload/<token>"
+    token: String!
+  }
+
+  "上傳頁顯示的資訊，給沒有帳號的人看"
+  type AlbumUploadLinkInfo {
+    albumName: String!
+    eventDate: String!
+    expiresAt: String!
+    "還可以上傳幾張"
+    remaining: Int!
+  }
+
+  extend type Query {
+    "需要 MANAGE_ALBUMS"
+    albumUploadLinks(albumId: ID!): [AlbumUploadLink!]!
+    "不需要登入；連結無效、過期或已用完時為 null"
+    albumUploadLink(token: String!): AlbumUploadLinkInfo
+  }
+
+  extend type Mutation {
+    "需要 MANAGE_ALBUMS。days 是有效天數（1 到 30），maxUploads 是最多可以上傳幾張（1 到 1000）"
+    createAlbumUploadLink(albumId: ID!, days: Int = 7, maxUploads: Int = 100): CreatedAlbumUploadLink!
+    "需要 MANAGE_ALBUMS；刪除後連結立刻失效，已上傳的照片保留"
+    deleteAlbumUploadLink(id: ID!): Boolean!
+    "不需要登入，用上傳連結的權杖上傳一張照片；請求要帶 X-Upload-Token 標頭"
+    uploadPhotoWithLink(token: String!, file: File!, alt: String!): Photo!
+  }
+`;
+
+export function createUploadLinksResolvers({ db, storage }) {
+  return {
+    Query: {
+      albumUploadLinks(_, { albumId }, context) {
+        requirePermission(context, 'MANAGE_ALBUMS');
+        return db.prepare('SELECT * FROM album_upload_links WHERE album_id = $1 ORDER BY id DESC').all(albumId);
+      },
+
+      albumUploadLink: (_, { token }) => db.prepare(`
+        SELECT a.name AS album_name, a.event_date, l.expires_at, l.max_uploads - l.upload_count AS remaining
+        FROM album_upload_links l JOIN albums a ON a.id = l.album_id
+        WHERE l.token_hash = $1 AND l.expires_at > now() AND l.upload_count < l.max_uploads
+      `).get(hashToken(token)),
+    },
+
+    Mutation: {
+      ...withPermission('MANAGE_ALBUMS', {
+        async createAlbumUploadLink(_, { albumId, days, maxUploads }, context) {
+          if (!Number.isInteger(days) || days < 1 || days > 30) fail('有效天數須為 1 到 30 天');
+          const token = randomBytes(24).toString('base64url');
+          const link = await db.prepare(`
+            INSERT INTO album_upload_links (token_hash, album_id, created_by, expires_at, max_uploads)
+            VALUES ($1, $2, $3, now() + $4::int * interval '1 day', $5)
+            RETURNING *
+          `).get(hashToken(token), albumId, context.user.username, days, maxUploads);
+          return { link, token };
+        },
+
+        async deleteAlbumUploadLink(_, { id }) {
+          const { changes } = await db.prepare('DELETE FROM album_upload_links WHERE id = $1').run(id);
+          return changes > 0;
+        },
+      }),
+
+      async uploadPhotoWithLink(_, { token, file, alt }) {
+        // 先佔用一個名額，同時上傳很多張也不會超過上限；儲存失敗時歸還
+        const link = await db.prepare(`
+          UPDATE album_upload_links SET upload_count = upload_count + 1
+          WHERE token_hash = $1 AND ${VALID}
+          RETURNING id, album_id
+        `).get(hashToken(token));
+        if (!link) throw gqlError('這個上傳連結已失效、過期或已達上傳張數上限', 'FORBIDDEN');
+        try {
+          if (file.size > MAX_LINK_UPLOAD_BYTES) fail(`每張照片不可超過 ${MAX_LINK_UPLOAD_BYTES / 1024 / 1024} MB`);
+          return await storage.saveImage(file, (storedName, filename) => db.prepare(`
+            INSERT INTO photos (stored_name, alt, album_id, filename) VALUES ($1, $2, $3, $4) RETURNING *
+          `).get(storedName, alt, link.albumId, filename));
+        } catch (error) {
+          await db.prepare('UPDATE album_upload_links SET upload_count = upload_count - 1 WHERE id = $1 AND upload_count > 0').run(link.id);
+          throw error;
+        }
+      },
+    },
+  };
+}

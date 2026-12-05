@@ -3,11 +3,13 @@ import Album from './Album.vue';
 import Albums from './Albums.vue';
 import HomeSection from './HomeSection.vue';
 import meta from './meta.js';
+import UploadByLink from './UploadByLink.vue';
 
 export default {
   ...meta,
   routes: [
     { path: meta.path, component: Albums },
+    { path: `${meta.path}/upload/:token`, component: UploadByLink, props: true, meta: { title: '上傳照片' } },
     { path: `${meta.path}/:id`, component: Album, props: true },
   ],
   home: HomeSection,
