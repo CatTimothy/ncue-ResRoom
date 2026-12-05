@@ -14,7 +14,7 @@
     "dev": "node --env-file-if-exists=.env --watch src/server.js",
     "build": "npm --prefix web run build",
     "pretest": "npm run extensions:sync",
-    "test": "node --env-file-if-exists=.env --test",
+    "test": "node --env-file-if-exists=.env --test 'test/**/*.test.js'",
     "update": "node --env-file-if-exists=.env src/scripts/update.js",
     "create-user": "node --env-file-if-exists=.env src/scripts/create-user.js",
     "seed-content": "node --env-file-if-exists=.env src/scripts/seed-content.js",
