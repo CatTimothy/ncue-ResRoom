@@ -548,3 +548,33 @@ test('documents can be recategorized and deleted in bulk', async () => {
   assert.deepEqual(Object.keys(await categories()), [ids[2]]);
   await gql(DELETE, { ids: [ids[2]] });
 });
+
+test('hidden albums are only visible to album managers and left out of the public site', async () => {
+  const { until } = await import('./helpers.js');
+  const save = (variables) => gql(`mutation ($id: ID, $name: String!, $hidden: Boolean) {
+    saveAlbum(id: $id, name: $name, hidden: $hidden) { id hidden }
+  }`, variables);
+  const album = (await save({ name: '隱藏測試', hidden: true })).data.saveAlbum;
+  assert.equal(album.hidden, true);
+  await uploadJson(UPLOAD_PHOTO, { alt: 'a', albumId: album.id }, PNG, 'a.png');
+
+  const view = async (headers) => (await gql(
+    'query ($id: ID!, $s: String) { album(id: $id) { id } photos(albumId: $id) { id } albums(search: $s) { id } }',
+    { id: album.id, s: '隱藏測試' },
+    headers,
+  )).data;
+  assert.deepEqual(await view({}), { album: null, photos: [], albums: [] });
+  const managed = await view(auth);
+  assert.equal(managed.album.id, album.id);
+  assert.equal(managed.photos.length, 1);
+  assert.equal(managed.albums.length, 1);
+  const sitemap = async () => (await fetch(`${app.base}/sitemap.xml`)).text();
+  assert.ok(!(await sitemap()).includes(`/photos/${album.id}<`));
+
+  // 沒有指定 hidden 時維持原狀；取消隱藏後公開
+  assert.equal((await save({ id: album.id, name: '隱藏測試' })).data.saveAlbum.hidden, true);
+  assert.equal((await save({ id: album.id, name: '隱藏測試', hidden: false })).data.saveAlbum.hidden, false);
+  assert.equal((await view({})).album.id, album.id);
+  await until(async () => (await sitemap()).includes(`/photos/${album.id}<`));
+  await gql('mutation ($id: ID!) { deleteAlbum(id: $id) }', { id: album.id });
+});

@@ -6,7 +6,7 @@ import { fail } from '../lib/errors.js';
 import { parseFrontMatter, textOf } from './format.js';
 
 const PAGE_FORMATS = { '.md': 'MARKDOWN', '.markdown': 'MARKDOWN', '.html': 'HTML', '.htm': 'HTML' };
-const IMAGE = /\.(jpe?g|png|gif|webp|avif|tiff?)$/i;
+const IMAGE = /\.(jpe?g|png|gif|webp|avif|tiff?|dng)$/i;
 const DOCUMENT_INDEX = 'documents/documents.json';
 
 const baseName = (path) => basename(path, extname(path));

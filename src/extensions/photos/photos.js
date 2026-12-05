@@ -1,5 +1,5 @@
 import { fail } from '../../lib/errors.js';
-import { withPermission } from '../../lib/guards.js';
+import { hasPermission, withPermission } from '../../lib/guards.js';
 import { paging } from '../../lib/search.js';
 
 export const photosTypeDefs = /* GraphQL */ `
@@ -15,6 +15,7 @@ export const photosTypeDefs = /* GraphQL */ `
   }
 
   extend type Query {
+    "隱藏的相簿只有管理相簿的人拿得到照片，其他人是空的清單"
     photos(albumId: ID!, limit: Int = 50, offset: Int = 0): [Photo!]!
   }
 
@@ -29,9 +30,11 @@ export const photosTypeDefs = /* GraphQL */ `
 export function createPhotosResolvers({ db, storage }) {
   return {
     Query: {
-      photos: (_, { albumId, limit, offset }) => db.prepare(`
-        SELECT * FROM photos WHERE album_id = $1 ORDER BY id DESC ${paging(2)}
-      `).all(albumId, limit, offset),
+      photos: (_, { albumId, limit, offset }, context) => db.prepare(`
+        SELECT p.* FROM photos p JOIN albums a ON a.id = p.album_id
+        WHERE p.album_id = $1 AND ($4::boolean OR NOT a.hidden)
+        ORDER BY p.id DESC ${paging(2)}
+      `).all(albumId, limit, offset, hasPermission(context, 'MANAGE_ALBUMS')),
     },
 
     Mutation: withPermission('MANAGE_ALBUMS', {

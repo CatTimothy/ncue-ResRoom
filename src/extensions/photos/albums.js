@@ -13,17 +13,20 @@ export const albumsTypeDefs = /* GraphQL */ `
     photoCount: Int!
     "封面的壓縮版網址；沒有照片時為 null"
     coverUrl: String
+    "隱藏的相簿只有管理相簿的人看得到"
+    hidden: Boolean!
   }
 
   extend type Query {
-    "search 比對相簿名稱或活動日期。未登入時不列出沒有照片的相簿"
+    "search 比對相簿名稱或活動日期。沒有管理相簿權限時，不列出沒有照片或隱藏的相簿"
     albums(search: String, limit: Int = 20, offset: Int = 0): [Album!]!
+    "隱藏的相簿只有管理相簿的人拿得到，其他人是 null"
     album(id: ID!): Album
   }
 
   extend type Mutation {
-    "未提供 id 時新增，提供時更新。未提供 eventDate 時，新增用今天（台灣時區），更新則不變"
-    saveAlbum(id: ID, name: String!, eventDate: String): Album!
+    "未提供 id 時新增，提供時更新。未提供 eventDate、hidden 時，新增用今天（台灣時區）與不隱藏，更新則不變"
+    saveAlbum(id: ID, name: String!, eventDate: String, hidden: Boolean): Album!
     "連同相簿內的照片一起刪除"
     deleteAlbum(id: ID!): Boolean!
   }
@@ -42,28 +45,31 @@ export function createAlbumsResolvers({ db, storage }) {
     Query: {
       albums: (_, { search, limit, offset }, context) => db.prepare(`
         SELECT ${ALBUM_FIELDS} FROM albums a
-        WHERE ($1::boolean OR EXISTS (SELECT 1 FROM photos p WHERE p.album_id = a.id))
+        WHERE ($1::boolean OR NOT a.hidden AND EXISTS (SELECT 1 FROM photos p WHERE p.album_id = a.id))
           AND ${searchCondition('name', 'a.event_date')}
         ORDER BY event_date DESC, id DESC
         ${paging(6)}
       `).all(hasPermission(context, 'MANAGE_ALBUMS'), ...searchParams(search), limit, offset),
 
-      album: (_, { id }) => withCount(id),
+      async album(_, { id }, context) {
+        const album = await withCount(id);
+        return album && (!album.hidden || hasPermission(context, 'MANAGE_ALBUMS')) ? album : null;
+      },
     },
 
     Mutation: withPermission('MANAGE_ALBUMS', {
-      async saveAlbum(_, { id, name, eventDate }) {
+      async saveAlbum(_, { id, name, eventDate, hidden }) {
         if (id == null) {
           const created = await db.prepare(`
-            INSERT INTO albums (name, event_date)
-            VALUES ($1, COALESCE($2::date, ${TAIPEI_TODAY})) RETURNING id
-          `).get(name, eventDate ?? null);
+            INSERT INTO albums (name, event_date, hidden)
+            VALUES ($1, COALESCE($2::date, ${TAIPEI_TODAY}), COALESCE($3::boolean, false)) RETURNING id
+          `).get(name, eventDate ?? null, hidden ?? null);
           return withCount(created.id);
         }
         const updated = await db.prepare(`
-          UPDATE albums SET name = $1, event_date = COALESCE($2::date, event_date), modified_at = now()
+          UPDATE albums SET name = $1, event_date = COALESCE($2::date, event_date), hidden = COALESCE($4::boolean, hidden), modified_at = now()
           WHERE id = $3 RETURNING id
-        `).get(name, eventDate ?? null, id);
+        `).get(name, eventDate ?? null, id, hidden ?? null);
         return updated ? withCount(id) : fail('找不到這本相簿');
       },
 

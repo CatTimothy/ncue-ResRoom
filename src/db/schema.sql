@@ -209,6 +209,9 @@ CREATE TABLE IF NOT EXISTS albums (
   CONSTRAINT albums_name_check CHECK (name ~ '\S' AND char_length(name) <= 100)
 );
 
+-- 隱藏的相簿只有管理相簿的人看得到，不公開列出
+ALTER TABLE albums ADD COLUMN IF NOT EXISTS hidden BOOLEAN NOT NULL DEFAULT false;
+
 -- 升級舊版 albums：發布時間改成活動日期，舊資料沿用發布當天（台灣時區）
 DO $$
 BEGIN

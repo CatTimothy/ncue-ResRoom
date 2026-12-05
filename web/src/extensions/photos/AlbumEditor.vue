@@ -8,16 +8,16 @@ import EditorDialog from '../../components/EditorDialog.vue';
 import RocDateInput from '../../components/RocDateInput.vue';
 
 const router = useRouter();
-const { dialog, form, changed, busy, error, show, run } = useEditor({ name: '', eventDate: '' });
+const { dialog, form, changed, busy, error, show, run } = useEditor({ name: '', eventDate: '', hidden: false });
 const album = ref(null);
 
 function open(existing = null) {
   album.value = existing;
-  show({ name: existing?.name ?? '', eventDate: existing?.eventDate ?? taipeiDay() });
+  show({ name: existing?.name ?? '', eventDate: existing?.eventDate ?? taipeiDay(), hidden: existing?.hidden ?? false });
 }
 
 const submit = () => run(async () => {
-  const { id } = await saveAlbum({ id: album.value?.id, name: form.name, eventDate: form.eventDate });
+  const { id } = await saveAlbum({ id: album.value?.id, name: form.name, eventDate: form.eventDate, hidden: form.hidden });
   dialog.value.close();
   // 新相簿還沒有照片，直接帶到相簿頁開始新增
   if (!album.value) router.push(`/photos/${id}`);
@@ -47,5 +47,12 @@ defineExpose({ open });
       <RocDateInput v-model="form.eventDate" required />
       <small>民國年月日，例如 115/11/04。相簿依活動日期由新到舊排列；沒有照片的相簿不會公開列出。</small>
     </label>
+    <div class="field">
+      <label class="document-check">
+        <input v-model="form.hidden" type="checkbox" />
+        隱藏這本相簿
+      </label>
+      <small>隱藏的相簿只有管理相簿的人看得到，不會出現在網站、首頁、搜尋引擎與匯出的靜態網站。</small>
+    </div>
   </EditorDialog>
 </template>

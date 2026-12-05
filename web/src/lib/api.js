@@ -180,16 +180,16 @@ export const uploadContentImage = (file) => sendFile(
 );
 
 // 相簿
-const ALBUM_FIELDS = 'id name createdAt modifiedAt eventDate photoCount coverUrl';
+const ALBUM_FIELDS = 'id name createdAt modifiedAt eventDate photoCount coverUrl hidden';
 
 export const fetchAlbums = searchList('albums', ALBUM_FIELDS);
 export const fetchAlbum = (id) => query(`query ($id: ID!) { album(id: $id) { ${ALBUM_FIELDS} } }`, { id });
 
-export const saveAlbum = ({ id = null, name, eventDate }) => mutate(
-  `mutation ($id: ID, $name: String!, $eventDate: String) {
-    saveAlbum(id: $id, name: $name, eventDate: $eventDate) { id }
+export const saveAlbum = ({ id = null, name, eventDate, hidden = false }) => mutate(
+  `mutation ($id: ID, $name: String!, $eventDate: String, $hidden: Boolean) {
+    saveAlbum(id: $id, name: $name, eventDate: $eventDate, hidden: $hidden) { id }
   }`,
-  { id, name, eventDate },
+  { id, name, eventDate, hidden },
   id ? '相簿已儲存' : '相簿已新增',
 );
 

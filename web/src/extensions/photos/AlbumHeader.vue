@@ -26,6 +26,7 @@ const title = computed(() => parseAlbum(props.album.name));
       </component>
       <p class="article__date">
         活動日期：<time :datetime="album.eventDate">{{ rocDateText(album.eventDate) }}</time>，{{ album.photoCount }} 張
+        <span v-if="album.hidden" class="tag">已隱藏</span>
       </p>
       <small v-if="wasEdited(album)" class="edited edited--short">(編輯於 {{ rocShortDate(album.modifiedAt) }})</small>
     </div>

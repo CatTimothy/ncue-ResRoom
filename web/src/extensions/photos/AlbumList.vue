@@ -27,6 +27,7 @@ const remove = (album) => confirmDelete(albumDeleteQuestion(album), () => delete
       <h3><RouterLink :to="`/photos/${album.id}`">{{ parseAlbum(album.name).name }}</RouterLink></h3>
       <p class="album-card__meta">
         <time :datetime="album.eventDate">{{ rocDateText(album.eventDate) }}</time>，{{ album.photoCount }} 張
+        <span v-if="album.hidden" class="tag">已隱藏</span>
       </p>
       <div v-if="can('MANAGE_ALBUMS')" class="photo-actions">
         <button type="button" class="button button--small" :aria-label="`編輯相簿：${album.name}`" @click="editor.open(album)">編輯</button>

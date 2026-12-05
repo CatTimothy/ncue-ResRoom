@@ -84,10 +84,10 @@ function albumMeta(album) {
 }
 
 export default {
-  /** 有照片的相簿，每本帶有 photos */
+  /** 有照片、沒有隱藏的相簿，每本帶有 photos */
   async load({ db, storage }) {
     const albums = await db.prepare(`
-      SELECT * FROM albums a WHERE EXISTS (SELECT 1 FROM photos p WHERE p.album_id = a.id) ORDER BY event_date DESC, id DESC
+      SELECT * FROM albums a WHERE NOT a.hidden AND EXISTS (SELECT 1 FROM photos p WHERE p.album_id = a.id) ORDER BY event_date DESC, id DESC
     `).all();
     const photos = await db.prepare('SELECT * FROM photos WHERE album_id IS NOT NULL ORDER BY id DESC').all();
     for (const album of albums) {
