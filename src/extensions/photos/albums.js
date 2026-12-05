@@ -15,6 +15,8 @@ export const albumsTypeDefs = /* GraphQL */ `
     coverUrl: String
     "隱藏的相簿只有管理相簿的人看得到"
     hidden: Boolean!
+    "相簿的說明，純文字，保留換行；沒有說明時是空字串"
+    description: String!
   }
 
   extend type Query {
@@ -25,8 +27,8 @@ export const albumsTypeDefs = /* GraphQL */ `
   }
 
   extend type Mutation {
-    "未提供 id 時新增，提供時更新。未提供 eventDate、hidden 時，新增用今天（台灣時區）與不隱藏，更新則不變"
-    saveAlbum(id: ID, name: String!, eventDate: String, hidden: Boolean): Album!
+    "未提供 id 時新增，提供時更新。未提供 eventDate、hidden、description 時，新增用今天（台灣時區）、不隱藏與沒有說明，更新則不變。說明的頭尾空白會去除"
+    saveAlbum(id: ID, name: String!, eventDate: String, hidden: Boolean, description: String): Album!
     "連同相簿內的照片一起刪除"
     deleteAlbum(id: ID!): Boolean!
   }
@@ -58,18 +60,20 @@ export function createAlbumsResolvers({ db, storage }) {
     },
 
     Mutation: withPermission('MANAGE_ALBUMS', {
-      async saveAlbum(_, { id, name, eventDate, hidden }) {
+      async saveAlbum(_, { id, name, eventDate, hidden, description }) {
+        const text = description?.trim() ?? null;
         if (id == null) {
           const created = await db.prepare(`
-            INSERT INTO albums (name, event_date, hidden)
-            VALUES ($1, COALESCE($2::date, ${TAIPEI_TODAY}), COALESCE($3::boolean, false)) RETURNING id
-          `).get(name, eventDate ?? null, hidden ?? null);
+            INSERT INTO albums (name, event_date, hidden, description)
+            VALUES ($1, COALESCE($2::date, ${TAIPEI_TODAY}), COALESCE($3::boolean, false), COALESCE($4, '')) RETURNING id
+          `).get(name, eventDate ?? null, hidden ?? null, text);
           return withCount(created.id);
         }
         const updated = await db.prepare(`
-          UPDATE albums SET name = $1, event_date = COALESCE($2::date, event_date), hidden = COALESCE($4::boolean, hidden), modified_at = now()
+          UPDATE albums SET name = $1, event_date = COALESCE($2::date, event_date), hidden = COALESCE($4::boolean, hidden),
+            description = COALESCE($5, description), modified_at = now()
           WHERE id = $3 RETURNING id
-        `).get(name, eventDate ?? null, id, hidden ?? null);
+        `).get(name, eventDate ?? null, id, hidden ?? null, text);
         return updated ? withCount(id) : fail('找不到這本相簿');
       },
 

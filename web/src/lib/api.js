@@ -182,16 +182,16 @@ export const uploadContentImage = (file) => sendFile(
 );
 
 // 相簿
-const ALBUM_FIELDS = 'id name createdAt modifiedAt eventDate photoCount coverUrl hidden';
+const ALBUM_FIELDS = 'id name createdAt modifiedAt eventDate photoCount coverUrl hidden description';
 
 export const fetchAlbums = searchList('albums', ALBUM_FIELDS);
 export const fetchAlbum = (id) => query(`query ($id: ID!) { album(id: $id) { ${ALBUM_FIELDS} } }`, { id });
 
-export const saveAlbum = ({ id = null, name, eventDate, hidden = false }) => mutate(
-  `mutation ($id: ID, $name: String!, $eventDate: String, $hidden: Boolean) {
-    saveAlbum(id: $id, name: $name, eventDate: $eventDate, hidden: $hidden) { id }
+export const saveAlbum = ({ id = null, name, eventDate, hidden = false, description = '' }) => mutate(
+  `mutation ($id: ID, $name: String!, $eventDate: String, $hidden: Boolean, $description: String) {
+    saveAlbum(id: $id, name: $name, eventDate: $eventDate, hidden: $hidden, description: $description) { id }
   }`,
-  { id, name, eventDate, hidden },
+  { id, name, eventDate, hidden, description },
   id ? '相簿已儲存' : '相簿已新增',
 );
 

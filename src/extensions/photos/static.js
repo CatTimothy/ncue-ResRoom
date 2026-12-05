@@ -28,6 +28,7 @@ function albumHeader(album, u, { heading = 'h1', id = null, linked = false } = {
         ${raw(`<${heading}${id ? ` id="${id}"` : ''} class="stop">`)}${name}${raw(`</${heading}>`)}
         <p class="article__date">活動日期：<time datetime="${album.eventDate}">${rocDateText(album.eventDate)}</time>，${album.photos.length} 張</p>
         ${wasEdited(album) && html`<small class="edited edited--short">(編輯於 ${rocShortDate(album.modifiedAt)})</small>`}
+        ${album.description && html`<p class="album-head__description">${album.description}</p>`}
       </div>
     </header>`;
 }
@@ -72,7 +73,7 @@ function albumMeta(album) {
   const title = parseAlbum(album.name);
   return {
     name: title.name,
-    description: `${title.term ? `${title.term} ` : ''}${title.name}，活動日期${rocDateText(album.eventDate)}，共 ${album.photos.length} 張照片。`,
+    description: album.description || `${title.term ? `${title.term} ` : ''}${title.name}，活動日期${rocDateText(album.eventDate)}，共 ${album.photos.length} 張照片。`,
     image: album.photos[0]?.url ?? null,
     images: album.photos.slice(0, 20).map((photo) => ({ url: photo.url, alt: photo.alt })),
     type: 'gallery',

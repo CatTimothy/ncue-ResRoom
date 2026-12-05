@@ -16,6 +16,7 @@ const CONSTRAINT_MESSAGES = {
   announcements_extension_check: '分機不可超過 50 字元',
   photos_alt_check: 'alt 不可為空，且不可超過 500 字元',
   albums_name_check: '相簿名稱不可為空，且不可超過 100 字元',
+  albums_description_check: '相簿說明不可大於 2000 字元',
   photos_album_id_fkey: '找不到這本相簿',
   documents_stored_name_check: '不支援此文件格式',
   documents_category_check: 'category 不可超過 100 字元',

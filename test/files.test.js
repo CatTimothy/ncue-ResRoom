@@ -578,3 +578,21 @@ test('hidden albums are only visible to album managers and left out of the publi
   await until(async () => (await sitemap()).includes(`/photos/${album.id}<`));
   await gql('mutation ($id: ID!) { deleteAlbum(id: $id) }', { id: album.id });
 });
+
+test('albums have an optional description that keeps line breaks and shows on the public pages', async () => {
+  const { until } = await import('./helpers.js');
+  const save = (variables) => gql(`mutation ($id: ID, $name: String!, $description: String) {
+    saveAlbum(id: $id, name: $name, description: $description) { id description }
+  }`, variables);
+  const album = (await save({ name: '說明測試', description: '  第一行\n第二行  ' })).data.saveAlbum;
+  assert.equal(album.description, '第一行\n第二行');
+  assert.equal((await save({ id: album.id, name: '說明測試' })).data.saveAlbum.description, '第一行\n第二行', 'kept when not given');
+  assert.equal((await save({ name: '太長', description: 'x'.repeat(2001) })).errors[0].message, '相簿說明不可大於 2000 字元');
+  assert.equal((await save({ name: '沒有說明' })).data.saveAlbum.description, '');
+
+  await uploadJson(UPLOAD_PHOTO, { alt: 'a', albumId: album.id }, PNG, 'a.png');
+  // 沒有 JavaScript 時的頁面與搜尋引擎的描述用相簿說明
+  app.noscript.invalidate();
+  await until(async () => JSON.stringify((await app.noscript.get(`/photos/${album.id}`)).page ?? '').includes('第一行\\n第二行'));
+  await gql('mutation ($id: ID!) { deleteAlbum(id: $id) }', { id: album.id });
+});

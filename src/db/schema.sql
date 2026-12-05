@@ -211,6 +211,9 @@ CREATE TABLE IF NOT EXISTS albums (
 
 -- 隱藏的相簿只有管理相簿的人看得到，不公開列出
 ALTER TABLE albums ADD COLUMN IF NOT EXISTS hidden BOOLEAN NOT NULL DEFAULT false;
+-- 相簿的說明（純文字，保留換行）；空字串表示沒有說明
+ALTER TABLE albums ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT ''
+  CONSTRAINT albums_description_check CHECK (char_length(description) <= 2000);
 
 -- 分享給沒有帳號的人上傳照片到相簿的連結；只存權杖的雜湊，連結在建立時顯示一次
 CREATE TABLE IF NOT EXISTS album_upload_links (

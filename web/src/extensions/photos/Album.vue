@@ -43,10 +43,7 @@ const remove = () => confirmDelete(
     </ItemStatus>
 
     <template v-if="status === 'ready'">
-      <AlbumHeader :album="album" @edit="editor.open(album)" @remove="remove" />
-      <div v-if="can('MANAGE_ALBUMS')" class="admin-bar">
-        <button type="button" class="button button--small button--quiet" @click="uploadLinks.open()">分享上傳連結</button>
-      </div>
+      <AlbumHeader :album="album" shareable @edit="editor.open(album)" @remove="remove" @share="uploadLinks.open()" />
       <div>
         <AlbumPhotos :album-id="id" />
       </div>

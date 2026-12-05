@@ -8,16 +8,16 @@ import EditorDialog from '../../components/EditorDialog.vue';
 import RocDateInput from '../../components/RocDateInput.vue';
 
 const router = useRouter();
-const { dialog, form, changed, busy, error, show, run } = useEditor({ name: '', eventDate: '', hidden: false });
+const { dialog, form, changed, busy, error, show, run } = useEditor({ name: '', eventDate: '', hidden: false, description: '' });
 const album = ref(null);
 
 function open(existing = null) {
   album.value = existing;
-  show({ name: existing?.name ?? '', eventDate: existing?.eventDate ?? taipeiDay(), hidden: existing?.hidden ?? false });
+  show({ name: existing?.name ?? '', eventDate: existing?.eventDate ?? taipeiDay(), hidden: existing?.hidden ?? false, description: existing?.description ?? '' });
 }
 
 const submit = () => run(async () => {
-  const { id } = await saveAlbum({ id: album.value?.id, name: form.name, eventDate: form.eventDate, hidden: form.hidden });
+  const { id } = await saveAlbum({ id: album.value?.id, name: form.name, eventDate: form.eventDate, hidden: form.hidden, description: form.description });
   dialog.value.close();
   // 新相簿還沒有照片，直接帶到相簿頁開始新增
   if (!album.value) router.push(`/photos/${id}`);
@@ -46,6 +46,11 @@ defineExpose({ open });
       <span>活動日期</span>
       <RocDateInput v-model="form.eventDate" required />
       <small>民國年月日，例如 115/11/04。相簿依活動日期由新到舊排列；沒有照片的相簿不會公開列出。</small>
+    </label>
+    <label class="field">
+      <span>說明（選填）</span>
+      <textarea v-model="form.description" rows="4" maxlength="2000" />
+      <small>顯示在相簿名稱下方，例如活動內容與參加的人；可以換行，最多 2000 字。</small>
     </label>
     <div class="field">
       <label class="document-check">

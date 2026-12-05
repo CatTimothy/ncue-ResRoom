@@ -1236,6 +1236,12 @@ h2 {
   list-style: none;
 }
 
+.album-head__description {
+  margin: 0.5rem 0 0;
+  max-width: 65ch;
+  white-space: pre-line;
+}
+
 .dropdown__menu--up {
   top: auto;
   bottom: calc(100% + 0.5rem);
