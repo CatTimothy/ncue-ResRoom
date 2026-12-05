@@ -52,7 +52,7 @@ export const uploadLinksTypeDefs = /* GraphQL */ `
   }
 
   extend type Mutation {
-    "需要 MANAGE_ALBUMS。days 是有效天數（1 到 30），maxUploads 是最多可以上傳幾張（1 到 1000）"
+    "需要 MANAGE_ALBUMS。days 是有效天數（1 到 365），maxUploads 是最多可以上傳幾張（1 到 1000）"
     createAlbumUploadLink(albumId: ID!, days: Int = 7, maxUploads: Int = 100): CreatedAlbumUploadLink!
     "需要 MANAGE_ALBUMS；刪除後連結立刻失效，已上傳的照片保留"
     deleteAlbumUploadLink(id: ID!): Boolean!
@@ -79,7 +79,7 @@ export function createUploadLinksResolvers({ db, storage }) {
     Mutation: {
       ...withPermission('MANAGE_ALBUMS', {
         async createAlbumUploadLink(_, { albumId, days, maxUploads }, context) {
-          if (!Number.isInteger(days) || days < 1 || days > 30) fail('有效天數須為 1 到 30 天');
+          if (!Number.isInteger(days) || days < 1 || days > 365) fail('有效天數須為 1 到 365 天');
           const token = randomBytes(24).toString('base64url');
           const link = await db.prepare(`
             INSERT INTO album_upload_links (token_hash, album_id, created_by, expires_at, max_uploads)

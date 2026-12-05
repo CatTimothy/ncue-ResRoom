@@ -67,7 +67,7 @@ defineExpose({ open });
     <div class="field-row">
       <label class="field">
         <span>有效天數</span>
-        <input v-model="days" type="number" min="1" max="30" required />
+        <input v-model="days" type="number" min="1" max="365" required />
       </label>
       <label class="field">
         <span>最多上傳張數</span>
