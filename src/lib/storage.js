@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { rename, rm, stat, writeFile } from 'node:fs/promises';
+import { readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { extname, join, parse, resolve, win32 } from 'node:path';
 import sharp from 'sharp';
+import { dngPreview, isDng } from './dng.js';
 import { fail } from './errors.js';
+import { stripMetadata } from './metadata.js';
 import { convertToPdf } from './office.js';
 
 // 網頁顯示用的壓縮版：長邊最多 1600 像素；同時去除 EXIF，避免拍攝地點等資訊外流
@@ -14,7 +16,7 @@ const DISPLAY_QUALITY = 80;
 sharp.cache(false);
 
 const IMAGE_EXTENSIONS = { jpeg: '.jpg', png: '.png', gif: '.gif', webp: '.webp', tiff: '.tiff' };
-const UNSUPPORTED_IMAGE = '照片僅接受 JPEG、PNG、GIF、WebP、AVIF 或 TIFF';
+const UNSUPPORTED_IMAGE = '照片僅接受 JPEG、PNG、GIF、WebP、AVIF、TIFF 或 DNG';
 
 /** 依檔案內容判斷格式，不信任副檔名；不支援時丟出說明實際格式的錯誤 */
 async function imageExtension(bytes, name) {
@@ -22,10 +24,28 @@ async function imageExtension(bytes, name) {
   if (/^ftyp(heic|heix|hevc|hevx|mif1|msf1)/.test(brand)) {
     fail(`「${name}」實際上是 HEIC 格式（iPhone 常見），請先轉成 JPEG 再上傳`);
   }
+  if (isDng(bytes)) {
+    if (!dngPreview(bytes)) fail(`「${name}」這個 DNG 檔沒有內嵌的預覽影像，無法處理，請先轉成 JPEG 再上傳`);
+    return '.dng';
+  }
   const { format, compression } = await sharp(bytes, { limitInputPixels: false }).metadata().catch(() => ({}));
   const ext = format === 'heif' && compression === 'av1' ? '.avif' : IMAGE_EXTENSIONS[format];
   return ext ?? fail(format && format !== 'svg' ? `「${name}」實際上是 ${format.toUpperCase()} 格式。${UNSUPPORTED_IMAGE}` : UNSUPPORTED_IMAGE);
 }
+
+/** 依 EXIF 方向（1 到 8）轉正；DNG 的預覽不帶方向，要另外套用 */
+function orient(image, orientation) {
+  const turn = { 3: 180, 4: 180, 5: 90, 6: 90, 7: 270, 8: 270 }[orientation];
+  if (turn) image.rotate(turn);
+  if ([2, 4, 5, 7].includes(orientation)) image.flop();
+  return image;
+}
+
+/** 下載時可以轉換成的格式 */
+export const CONVERSIONS = {
+  jpg: (image) => image.jpeg({ quality: 92, mozjpeg: true }),
+  png: (image) => image.png(),
+};
 
 /** 下載時的檔名：保留原名，但副檔名以實際格式為準 */
 function downloadName(name, ext) {
@@ -66,25 +86,47 @@ export function createStorage({ db, dataDir }) {
   ]);
 
   /** 轉換中的文件；同一份同時有多個人要看時只轉一次 */
-  const converting = new Map();
+  const convertingPreviews = new Map();
 
   /** Word 文件預覽用的 PDF：第一次看時轉換，之後沿用 */
   async function previewOf(storedName) {
     const target = previewPathOf(storedName);
     if (await stat(target).catch(() => null)) return target;
-    if (!converting.has(storedName)) {
-      converting.set(storedName, convertToPdf(pathOf(storedName), target).finally(() => converting.delete(storedName)));
+    if (!convertingPreviews.has(storedName)) {
+      convertingPreviews.set(storedName, convertToPdf(pathOf(storedName), target).finally(() => convertingPreviews.delete(storedName)));
     }
-    await converting.get(storedName);
+    await convertingPreviews.get(storedName);
     return target;
+  }
+
+  /** 讀取圖片並轉正方向；DNG 改讀內嵌的 JPEG 預覽 */
+  async function openImage(storedName, { animated = false } = {}) {
+    if (!storedName.endsWith('.dng')) return sharp(pathOf(storedName), { animated, limitInputPixels: false }).rotate();
+    const preview = dngPreview(await readFile(pathOf(storedName)));
+    if (!preview) throw new Error(`${storedName} 沒有內嵌的預覽影像`);
+    return orient(sharp(preview.jpeg, { limitInputPixels: false }), preview.orientation);
+  }
+
+  // 轉換格式很耗資源，一次只轉一張
+  let converting = Promise.resolve();
+
+  /** 下載用：原始圖片轉成 CONVERSIONS 的格式；keepMetadata 時保留 EXIF 與色彩描述檔 */
+  function convertImage(storedName, format, { keepMetadata }) {
+    const task = converting.then(async () => {
+      const image = await openImage(storedName);
+      if (keepMetadata) image.keepExif().keepIccProfile();
+      else image.keepIccProfile();
+      return CONVERSIONS[format](image).toBuffer();
+    });
+    converting = task.catch(() => {});
+    return task;
   }
 
   async function createDisplay(storedName) {
     const target = displayPathOf(storedName);
     const temp = `${target}.${randomUUID()}.tmp`; // 同時有多個請求時，不會讀到寫到一半的檔案
     try {
-      await sharp(pathOf(storedName), { animated: true, limitInputPixels: false })
-        .rotate()
+      await (await openImage(storedName, { animated: true }))
         .resize({ width: DISPLAY_MAX_SIDE, height: DISPLAY_MAX_SIDE, fit: 'inside', withoutEnlargement: true })
         .webp({ quality: DISPLAY_QUALITY })
         .toFile(temp);
@@ -111,10 +153,14 @@ export function createStorage({ db, dataDir }) {
     }
   }
 
-  /** 儲存上傳的圖片並產生壓縮版；insert 收到 (storedName, filename) */
+  /** 網站設定要求去除 EXIF 嗎 */
+  const stripsExif = async () => Boolean((await db.prepare('SELECT strip_exif FROM site_config').get())?.stripExif);
+
+  /** 儲存上傳的圖片並產生壓縮版；insert 收到 (storedName, filename)。網站設定開啟時先去除 EXIF */
   async function saveImage(file, insert) {
-    const bytes = Buffer.from(await file.arrayBuffer());
+    let bytes = Buffer.from(await file.arrayBuffer());
     const ext = await imageExtension(bytes, file.name);
+    if (await stripsExif()) bytes = await stripMetadata(bytes, ext);
     return save(bytes, ext, async (storedName) => {
       await createDisplay(storedName).catch((error) => {
         console.error(error);
@@ -143,6 +189,8 @@ export function createStorage({ db, dataDir }) {
     pathOf,
     displayPath,
     createDisplay,
+    convertImage,
+    stripsExif,
     previewOf,
     displayUrlOf,
     save,

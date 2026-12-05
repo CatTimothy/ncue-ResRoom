@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, ref, useTemplateRef } from 'vue';
 import { can, deletePhoto, updatePhoto } from '../lib/api.js';
+import { useDropdown } from '../composables/useDropdown.js';
 import { canAnimate } from '../lib/motion.js';
 import { confirmDelete } from '../lib/page.js';
 import PhotoCaption from './PhotoCaption.vue';
@@ -21,6 +22,20 @@ const image = useTemplateRef('image');
 const editor = useTemplateRef('editor');
 const caption = useTemplateRef('caption');
 const index = ref(0);
+const { open: downloadMenuOpen, toggle: toggleDownloadMenu, close: closeDownloadMenu } = useDropdown('downloadMenu');
+
+/** 下載選項：原始檔，以及伺服器可以轉換的格式（?as=，見 src/http/files.js）；內文照片只有壓縮版 */
+const downloads = computed(() => {
+  const photo = current.value;
+  if (!photo?.originalUrl) return [{ label: '下載照片', href: photo?.url }];
+  const ext = photo.originalUrl.split('.').pop();
+  return [
+    { label: `原始檔（.${ext}）`, href: photo.originalUrl },
+    // 原始檔就是這個格式時不重複列出
+    ...['jpg', 'png'].filter((format) => format !== ext)
+      .map((format) => ({ label: `.${format}`, href: `${photo.originalUrl}?as=${format}` })),
+  ];
+});
 const current = computed(() => props.photos[index.value]);
 const manageable = computed(() => Boolean(can('MANAGE_ALBUMS') && props.albumId));
 const saveCaption = computed(() => props.saveAlt ?? (manageable.value
@@ -126,7 +141,18 @@ const remove = (photo) => confirmDelete(`確定要刪除照片「${photo.alt}」
         <div class="lightbox__actions">
           <button type="button" class="button" :disabled="photos.length < 2" @click="step(-1)">上一張</button>
           <button type="button" class="button" :disabled="photos.length < 2" @click="step(1)">下一張</button>
-          <a class="button" :href="current.originalUrl ?? current.url" download>{{ current.originalUrl ? '下載原始檔' : '下載照片' }}</a>
+          <a v-if="downloads.length === 1" class="button" :href="downloads[0].href" download>{{ downloads[0].label }}</a>
+          <div v-else ref="downloadMenu" class="dropdown">
+            <button type="button" class="button" aria-haspopup="menu" aria-controls="lightbox-download-menu" :aria-expanded="downloadMenuOpen" @click="toggleDownloadMenu">
+              下載
+              <svg class="icon icon--small" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6" /></svg>
+            </button>
+            <ul v-show="downloadMenuOpen" id="lightbox-download-menu" class="dropdown__menu dropdown__menu--up" aria-label="下載格式">
+              <li v-for="item in downloads" :key="item.href">
+                <a :href="item.href" download @click="closeDownloadMenu">{{ item.label }}</a>
+              </li>
+            </ul>
+          </div>
           <button type="button" class="button" @click="close">關閉</button>
         </div>
       </div>

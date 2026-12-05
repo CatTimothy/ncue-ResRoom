@@ -1236,6 +1236,11 @@ h2 {
   list-style: none;
 }
 
+.dropdown__menu--up {
+  top: auto;
+  bottom: calc(100% + 0.5rem);
+}
+
 .dropdown__menu :is(a, button) {
   display: block;
   width: 100%;

@@ -159,7 +159,7 @@ export async function loginWith(username, permissions) {
 export const CONFIG_FIELDS = `siteTitle logoText faviconUrl logoUrl campusUrl campusAlt heroPrefix heroTitle heroText
   footerTitle phone extension hours teachers { name email extension }
   defaultTheme lightTheme { background surface text primary accent } darkTheme { background surface text primary accent }
-  signalSearch signalAiInput signalAiTrain serveLlmsTxt blockAiCrawlers`;
+  signalSearch signalAiInput signalAiTrain serveLlmsTxt blockAiCrawlers stripExif`;
 
 export const CONFIG_QUERY = `{ siteConfig { ${CONFIG_FIELDS} } }`;
 
@@ -190,6 +190,7 @@ export const CONFIG = {
   signalAiTrain: 'YES',
   serveLlmsTxt: true,
   blockAiCrawlers: false,
+  stripExif: false,
 };
 
 export const NAVIGATION = '{ navigation { utility { service page { slug title } } main { service page { slug title } } } }';

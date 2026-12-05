@@ -37,6 +37,7 @@ test('site config starts with the demo content and only logged-in users can edit
     signalAiTrain: 'YES',
     serveLlmsTxt: true,
     blockAiCrawlers: false,
+    stripExif: false,
   });
 
   assert.equal((await gql(SAVE_CONFIG, { input: CONFIG }, {})).errors[0].extensions.code, 'UNAUTHENTICATED');
@@ -53,6 +54,7 @@ test('site config starts with the demo content and only logged-in users can edit
     signalAiTrain: 'NO',
     serveLlmsTxt: false,
     blockAiCrawlers: true,
+    stripExif: true,
   };
   const expected = {
     ...saved,

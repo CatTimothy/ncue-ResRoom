@@ -351,7 +351,9 @@ ALTER TABLE site_config
   ADD COLUMN IF NOT EXISTS signal_ai_train content_signal NOT NULL DEFAULT 'YES',
   -- 是否提供 /llms.txt 與 /llms-full.txt；是否在 robots.txt 阻擋 AI 爬蟲（web/src/shared/aiCrawlers.js）
   ADD COLUMN IF NOT EXISTS serve_llms_txt BOOLEAN NOT NULL DEFAULT true,
-  ADD COLUMN IF NOT EXISTS block_ai_crawlers BOOLEAN NOT NULL DEFAULT false;
+  ADD COLUMN IF NOT EXISTS block_ai_crawlers BOOLEAN NOT NULL DEFAULT false,
+  -- 上傳照片時去除 EXIF（拍攝地點等），見 src/lib/metadata.js
+  ADD COLUMN IF NOT EXISTS strip_exif BOOLEAN NOT NULL DEFAULT false;
 INSERT INTO site_config DEFAULT VALUES ON CONFLICT DO NOTHING;
 
 -- 頁首選單的連結：每個連到一個頁面或一項網站功能，依 position 排列；頁面刪除時連結一起移除

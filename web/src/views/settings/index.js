@@ -4,6 +4,7 @@ import DataSection from './DataSection.vue';
 import FooterSection from './FooterSection.vue';
 import GeneralSection from './GeneralSection.vue';
 import HomeSection from './HomeSection.vue';
+import PhotosSection from './PhotosSection.vue';
 import ThemeSection from './ThemeSection.vue';
 
 /** path 接在 /settings 後面；standalone 的子頁面不屬於設定表單，沒有儲存按鈕 */
@@ -12,6 +13,7 @@ const SECTIONS = [
   { path: 'home', label: '首頁', component: HomeSection },
   { path: 'footer', label: '頁尾', component: FooterSection },
   { path: 'theme', label: '主題', component: ThemeSection },
+  { path: 'photos', label: '照片', component: PhotosSection },
   { path: 'crawlers', label: '搜尋引擎與 AI', component: CrawlersSection },
   { path: 'data', label: '網站資料', component: DataSection, standalone: true },
 ];

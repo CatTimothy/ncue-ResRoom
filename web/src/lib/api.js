@@ -128,7 +128,7 @@ const THEME_FIELDS = 'background surface text primary accent';
 const SITE_CONFIG_FIELDS = `siteTitle logoText faviconUrl logoUrl campusUrl campusAlt heroPrefix heroTitle heroText
   footerTitle phone extension hours teachers { name email extension }
   defaultTheme lightTheme { ${THEME_FIELDS} } darkTheme { ${THEME_FIELDS} }
-  signalSearch signalAiInput signalAiTrain serveLlmsTxt blockAiCrawlers`;
+  signalSearch signalAiInput signalAiTrain serveLlmsTxt blockAiCrawlers stripExif`;
 
 export const fetchSiteConfig = () => query(`{ siteConfig { ${SITE_CONFIG_FIELDS} } }`);
 

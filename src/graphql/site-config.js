@@ -83,6 +83,8 @@ export const siteConfigTypeDefs = /* GraphQL */ `
     serveLlmsTxt: Boolean!
     "在 robots.txt 阻擋 AI 爬蟲"
     blockAiCrawlers: Boolean!
+    "上傳照片時去除 EXIF 等中繼資料（拍攝地點、裝置資訊），轉檔下載時也不保留"
+    stripExif: Boolean!
   }
 
   "欄位同 SiteConfig；圖片網址要用 uploadContentImage 取得"
@@ -109,6 +111,7 @@ export const siteConfigTypeDefs = /* GraphQL */ `
     signalAiTrain: ContentSignal!
     serveLlmsTxt: Boolean!
     blockAiCrawlers: Boolean!
+    stripExif: Boolean! = false
   }
 
   extend type Query {
@@ -125,7 +128,7 @@ export const siteConfigTypeDefs = /* GraphQL */ `
 const COLUMNS = [
   'site_title', 'logo_text', 'favicon_url', 'logo_url', 'campus_url', 'campus_alt',
   'hero_prefix', 'hero_title', 'hero_text', 'footer_title', 'phone', 'extension', 'hours', 'default_theme',
-  'signal_search', 'signal_ai_input', 'signal_ai_train', 'serve_llms_txt', 'block_ai_crawlers',
+  'signal_search', 'signal_ai_input', 'signal_ai_train', 'serve_llms_txt', 'block_ai_crawlers', 'strip_exif',
 ];
 
 // 整份設定以 JSON 傳入，由資料庫轉成資料列；文字欄位的頭尾空白由 trim_columns 觸發程序去除

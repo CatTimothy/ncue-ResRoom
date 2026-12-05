@@ -1,20 +1,43 @@
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { pipeline } from 'node:stream';
+import { CONVERSIONS } from '../lib/storage.js';
 import { respond } from './respond.js';
 
 /**
  * 從網址路徑判斷要提供的檔案；不是檔案路徑時回傳 null。
- * 原始檔加上 ?inline 時（內文的 PDF 預覽），PDF 文件改在瀏覽器裡開啟
+ * 原始檔加上 ?inline 時（內文的 PDF 預覽），PDF 文件改在瀏覽器裡開啟；
+ * 照片加上 ?as=jpg 或 ?as=png 時，轉成該格式下載
  */
 export function fileFromPath(pathname, searchParams = new URLSearchParams()) {
   const display = /^\/files\/display\/([0-9a-f-]{36})\.webp$/.exec(pathname);
   if (display) return { displayId: display[1] };
   const original = /^\/files\/([0-9a-f-]{36}\.[a-z0-9]+)$/.exec(pathname);
-  return original && { storedName: original[1], inline: searchParams.has('inline') };
+  const as = searchParams.get('as');
+  return original && { storedName: original[1], inline: searchParams.has('inline'), as: Object.hasOwn(CONVERSIONS, as) ? as : null };
 }
 
 export function createFileHandler({ db, storage }) {
+  /** 轉換格式後的照片，和原始檔一樣一律下載。網站設定要求去除 EXIF 時不保留中繼資料 */
+  async function sendConverted(res, storedName, filename, as) {
+    let bytes;
+    try {
+      bytes = await storage.convertImage(storedName, as, { keepMetadata: !(await storage.stripsExif()) });
+    } catch (error) {
+      console.error(error);
+      return respond(res, 500, '這張照片無法轉換格式，請下載原始檔。');
+    }
+    res.writeHead(200, {
+      'Content-Length': bytes.length,
+      'Content-Type': 'application/octet-stream',
+      'Content-Security-Policy': "default-src 'none'",
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'no-store',
+      'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(`${filename.replace(/\.[^.]+$/, '')}.${as}`)}`,
+    });
+    res.end(bytes);
+  }
+
   async function send(res, path, headers) {
     const info = await stat(path).catch(() => null);
     if (!info) return respond(res, 404, 'Not found');
@@ -61,13 +84,14 @@ export function createFileHandler({ db, storage }) {
   }
 
   /** 原始檔一律下載，不留在瀏覽器快取佔空間；文件的預覽見 servePreview */
-  async function serveOriginal(res, storedName, inline) {
+  async function serveOriginal(res, storedName, inline, as) {
     const row = await db.prepare(`
-      SELECT COALESCE(filename, stored_name) AS filename FROM photos WHERE stored_name = $1
+      SELECT COALESCE(filename, stored_name) AS filename, true AS photo FROM photos WHERE stored_name = $1
       UNION ALL
-      SELECT filename FROM documents WHERE stored_name = $1
+      SELECT filename, false FROM documents WHERE stored_name = $1
     `).get(storedName);
     if (!row) return respond(res, 404, 'Not found');
+    if (as && row.photo) return sendConverted(res, storedName, row.filename, as);
     // 照片只會是圖片，所以這些副檔名一定是文件
     if (inline && /\.(?:pdf|docx?)$/.test(storedName)) return servePreview(res, storedName, row.filename);
     return send(res, storage.pathOf(storedName), {
@@ -77,8 +101,8 @@ export function createFileHandler({ db, storage }) {
     });
   }
 
-  function serveFile(res, { displayId, storedName, inline }) {
-    return displayId ? serveDisplay(res, displayId) : serveOriginal(res, storedName, inline);
+  function serveFile(res, { displayId, storedName, inline, as }) {
+    return displayId ? serveDisplay(res, displayId) : serveOriginal(res, storedName, inline, as);
   }
 
   /**
