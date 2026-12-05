@@ -8,8 +8,10 @@ const API_PAGE_LIMIT = 100;
  * 分頁清單：先立即顯示本地快取，再到背景向 API 更新；getKey() 的值改變時換成新清單。
  * 快取會記住已載入的筆數，回到頁面時內容長度不變，捲動位置才能還原。
  * getKey() 回傳快取鍵；fetchPage(limit, offset) 回傳一頁資料。
+ * size 是每頁筆數，可以是函式（例如由網站設定決定）；會改變時要讓 getKey() 也跟著改變，才會重新載入。
  */
-export function usePagedList(getKey, fetchPage, size) {
+export function usePagedList(getKey, fetchPage, pageSize) {
+  const sizeOf = () => (typeof pageSize === 'function' ? pageSize() : pageSize);
   const items = ref([]);
   const hasMore = ref(false);
   const busy = ref(false); // 使用者正在等待：沒有內容可顯示，或按了載入更多
@@ -55,7 +57,7 @@ export function usePagedList(getKey, fetchPage, size) {
   }
 
   function refresh() {
-    const count = Math.max(items.value.length, size);
+    const count = Math.max(items.value.length, sizeOf());
     busy.value = items.value.length === 0;
     return run(refresh, () => fetchRange(count + 1), (rows) => {
       items.value = rows.slice(0, count);
@@ -66,6 +68,7 @@ export function usePagedList(getKey, fetchPage, size) {
   function more() {
     busy.value = true;
     const start = items.value.length;
+    const size = sizeOf();
     return run(more, () => fetchRange(size + 1, start), (rows) => {
       items.value = [...items.value, ...rows.slice(0, size)];
       hasMore.value = rows.length > size;

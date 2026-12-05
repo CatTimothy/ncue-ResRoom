@@ -1,6 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-
-const SESSION_SECONDS = 7 * 24 * 60 * 60;
+import { getLimits } from './limits.js';
 
 const hashToken = (token) => createHash('sha256').update(token).digest();
 
@@ -26,11 +25,13 @@ export function createSessions({ db, production }) {
     async start(username, res) {
       await db.prepare('DELETE FROM sessions WHERE expires_at <= now()').run();
       const token = randomBytes(32).toString('base64url');
+      // 登入有效天數由網站設定決定（limits.sessionDays），只影響之後的登入
+      const seconds = (await getLimits(db)).sessionDays * 24 * 60 * 60;
       await db.prepare(`
         INSERT INTO sessions (token_hash, username, expires_at)
         VALUES ($1, $2, now() + $3::int * interval '1 second')
-      `).run(hashToken(token), username, SESSION_SECONDS);
-      res.setHeader('Set-Cookie', cookie(token, SESSION_SECONDS));
+      `).run(hashToken(token), username, seconds);
+      res.setHeader('Set-Cookie', cookie(token, seconds));
     },
 
     async end(tokenHash, res) {

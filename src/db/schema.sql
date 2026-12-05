@@ -222,7 +222,7 @@ CREATE TABLE IF NOT EXISTS album_upload_links (
   expires_at   TIMESTAMPTZ NOT NULL,
   max_uploads  INTEGER NOT NULL,
   upload_count INTEGER NOT NULL DEFAULT 0,
-  CONSTRAINT album_upload_links_max_uploads_check CHECK (max_uploads BETWEEN 1 AND 1000),
+  CONSTRAINT album_upload_links_max_uploads_check CHECK (max_uploads >= 1),
   CONSTRAINT album_upload_links_upload_count_check CHECK (upload_count BETWEEN 0 AND max_uploads)
 );
 CREATE INDEX IF NOT EXISTS album_upload_links_album_id_idx ON album_upload_links (album_id);
@@ -305,7 +305,7 @@ CREATE TABLE IF NOT EXISTS documents (
   ),
   CONSTRAINT documents_category_check CHECK (char_length(category) <= 100),
   CONSTRAINT documents_filename_check CHECK (char_length(filename) <= 255),
-  CONSTRAINT documents_size_check CHECK (size BETWEEN 0 AND 20971520)
+  CONSTRAINT documents_size_check CHECK (size >= 0)
 );
 
 -- 每天（台灣時區）的訪問人數
@@ -371,7 +371,9 @@ ALTER TABLE site_config
   ADD COLUMN IF NOT EXISTS serve_llms_txt BOOLEAN NOT NULL DEFAULT true,
   ADD COLUMN IF NOT EXISTS block_ai_crawlers BOOLEAN NOT NULL DEFAULT false,
   -- 上傳照片時去除 EXIF（拍攝地點等），見 src/lib/metadata.js
-  ADD COLUMN IF NOT EXISTS strip_exif BOOLEAN NOT NULL DEFAULT false;
+  ADD COLUMN IF NOT EXISTS strip_exif BOOLEAN NOT NULL DEFAULT false,
+  -- 可以調整的數值，見 web/src/shared/limits.js；沒有存的項目用預設值，範圍由程式檢查
+  ADD COLUMN IF NOT EXISTS limits JSONB NOT NULL DEFAULT '{}' CONSTRAINT site_config_limits_check CHECK (jsonb_typeof(limits) = 'object');
 INSERT INTO site_config DEFAULT VALUES ON CONFLICT DO NOTHING;
 
 -- 頁首選單的連結：每個連到一個頁面或一項網站功能，依 position 排列；頁面刪除時連結一起移除
@@ -633,4 +635,16 @@ BEGIN
       (SELECT string_agg(quote_literal(col), ', ') FROM unnest(t.cols) AS col)
     );
   END LOOP;
+END $$;
+
+-- 升級舊版 documents：大小上限改由網站設定（limits.documentMaxMb）決定，由程式檢查
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'documents_size_check' AND pg_get_constraintdef(oid) LIKE '%20971520%'
+  ) THEN
+    ALTER TABLE documents DROP CONSTRAINT documents_size_check;
+    ALTER TABLE documents ADD CONSTRAINT documents_size_check CHECK (size >= 0);
+  END IF;
 END $$;

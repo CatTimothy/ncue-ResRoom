@@ -1,9 +1,8 @@
 // 活動剪影的靜態頁面，對應 web/src/extensions/photos 的畫面
 import { parseAlbum, rocDateText, rocShortDate, wasEdited } from '../../../web/src/shared/format.js';
+import { getLimits } from '../../lib/limits.js';
 import { emptyStatus, HOME_CRUMB, html, latest, listMeta, page, raw } from '../../static-site/template.js';
 
-const HOME_ALBUMS = 6;
-const SECTION_PHOTOS = 24; // 每本相簿先顯示的張數，和 AlbumSection.vue 一致
 
 function albumGrid(albums, u) {
   if (!albums.length) return '';
@@ -45,7 +44,8 @@ const photoGrid = (photos, u) => html`
     </li>`)}
   </ul>`;
 
-const albumsPage = (albums) => page('/photos', '活動剪影', (u) => html`
+/** sectionPhotos：每本相簿先顯示的張數（limits.albumSectionPhotos），和 AlbumSection.vue 一致 */
+const albumsPage = (albums, sectionPhotos) => page('/photos', '活動剪影', (u) => html`
   <div class="page">
     <h1 class="stop">活動剪影</h1>
     <div>
@@ -53,8 +53,8 @@ const albumsPage = (albums) => page('/photos', '活動剪影', (u) => html`
       <section class="album-section" aria-labelledby="album-${album.id}">
         ${albumHeader(album, u, { heading: 'h2', id: `album-${album.id}`, linked: true })}
         <div class="album-section__photos">
-          ${photoGrid(album.photos.slice(0, SECTION_PHOTOS), u)}
-          ${album.photos.length > SECTION_PHOTOS && html`<p><a href="${u.to(`/photos/${album.id}`)}">查看全部 ${album.photos.length} 張照片</a></p>`}
+          ${photoGrid(album.photos.slice(0, sectionPhotos), u)}
+          ${album.photos.length > sectionPhotos && html`<p><a href="${u.to(`/photos/${album.id}`)}">查看全部 ${album.photos.length} 張照片</a></p>`}
         </div>
       </section>`)}
       ${!albums.length && emptyStatus('目前沒有相簿。')}
@@ -93,23 +93,24 @@ export default {
     for (const album of albums) {
       album.photos = photos.filter((photo) => photo.albumId === album.id).map((photo) => ({ ...photo, url: storage.displayUrlOf(photo) }));
     }
-    return { albums };
+    const { homeAlbums, albumSectionPhotos } = await getLimits(db);
+    return { albums, homeAlbums, albumSectionPhotos };
   },
 
   /** 首頁「活動剪影」區塊 */
-  home: ({ albums }) => (u) => html`
+  home: ({ albums, homeAlbums }) => (u) => html`
       <section aria-labelledby="home-photos">
         <div class="section-head stop">
           <h2 id="home-photos">活動剪影</h2>
           ${albums.length > 0 && html`<a href="${u.to('/photos')}">查看所有相簿</a>`}
         </div>
-        ${albumGrid(albums.slice(0, HOME_ALBUMS), u)}
+        ${albumGrid(albums.slice(0, homeAlbums), u)}
         ${!albums.length && emptyStatus('目前沒有相簿。')}
       </section>`,
 
-  pages: (site, { albums }) => [
+  pages: (site, { albums, albumSectionPhotos }) => [
     {
-      ...albumsPage(albums),
+      ...albumsPage(albums, albumSectionPhotos),
       meta: listMeta('活動剪影', `${site.config.siteTitle}的活動剪影，共 ${albums.length} 本相簿。`, latest(albums.map((a) => a.modifiedAt)), albums[0]?.photos[0]?.url),
     },
     ...albums.map((album) => ({ ...albumPage(album), meta: albumMeta(album) })),

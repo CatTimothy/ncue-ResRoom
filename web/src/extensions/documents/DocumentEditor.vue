@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { setDocumentsCategory, updateDocument, uploadDocuments } from '../../lib/api.js';
 import { DOCUMENT_ACCEPT, MAX_DOCUMENT_TITLE_LENGTH, normalizeCategory, parseDocumentName } from '../../shared/format.js';
 import { useEditor } from '../../composables/useEditor.js';
+import { siteLimits } from '../../lib/siteConfig.js';
 import EditorDialog from '../../components/EditorDialog.vue';
 
 const emit = defineEmits(['batchSaved']);
@@ -102,7 +103,7 @@ defineExpose({ open, openCategory });
         :accept="DOCUMENT_ACCEPT"
         @change="onFiles"
       />
-      <small>可一次選擇多份。PDF、Word、Excel、PowerPoint、OpenDocument 或純文字檔，每份不超過 20 MB。</small>
+      <small>可一次選擇多份。PDF、Word、Excel、PowerPoint、OpenDocument 或純文字檔，{{ siteLimits.documentMaxMb ? `每份不超過 ${siteLimits.documentMaxMb} MB。` : '不限大小。' }}</small>
     </label>
 
     <ul v-if="items.length" class="upload-list" aria-label="待上傳的文件">

@@ -1,14 +1,15 @@
 <script setup>
 import { ref, useTemplateRef } from 'vue';
 import { createUploadLink, deleteUploadLink, fetchUploadLinks, uploadLinkUrl } from '../../lib/api.js';
+import { siteLimits } from '../../lib/siteConfig.js';
 import { rocDateTimeText } from '../../shared/format.js';
 import EditorDialog from '../../components/EditorDialog.vue';
 
 const props = defineProps({ albumId: { type: String, required: true } });
 
 const dialog = useTemplateRef('dialog');
-const days = ref(7);
-const maxUploads = ref(100);
+const days = ref(siteLimits.value.linkDefaultDays);
+const maxUploads = ref(siteLimits.value.linkDefaultUploads);
 const links = ref([]);
 const created = ref(null);
 const copied = ref(false);
@@ -35,6 +36,8 @@ function open() {
   created.value = null;
   copied.value = false;
   links.value = [];
+  days.value = siteLimits.value.linkDefaultDays;
+  maxUploads.value = siteLimits.value.linkDefaultUploads;
   dialog.value.open();
   load();
 }
@@ -67,11 +70,13 @@ defineExpose({ open });
     <div class="field-row">
       <label class="field">
         <span>有效天數</span>
-        <input v-model="days" type="number" min="1" max="365" required />
+        <input v-model="days" type="number" min="1" :max="siteLimits.linkMaxDays" required />
+        <small>最多 {{ siteLimits.linkMaxDays }} 天，可在網站設定的「數值」調整。</small>
       </label>
       <label class="field">
         <span>最多上傳張數</span>
-        <input v-model="maxUploads" type="number" min="1" max="1000" required />
+        <input v-model="maxUploads" type="number" min="1" :max="siteLimits.linkMaxUploads" required />
+        <small>最多 {{ siteLimits.linkMaxUploads }} 張。</small>
       </label>
     </div>
 

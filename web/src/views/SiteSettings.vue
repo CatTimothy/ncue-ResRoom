@@ -20,6 +20,7 @@ function fill(config) {
   reset({
     ...config,
     teachers: config.teachers.map((teacher) => ({ ...teacher })),
+    limits: { ...config.limits },
     lightTheme: withDefaultColors('lightTheme', config.lightTheme),
     darkTheme: withDefaultColors('darkTheme', config.darkTheme),
   });

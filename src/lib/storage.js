@@ -1,16 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { extname, join, parse, resolve, win32 } from 'node:path';
 import sharp from 'sharp';
 import { dngPreview, isDng } from './dng.js';
 import { fail } from './errors.js';
+import { getLimits } from './limits.js';
 import { stripMetadata } from './metadata.js';
 import { convertToPdf } from './office.js';
 
-// 網頁顯示用的壓縮版：長邊最多 1600 像素；同時去除 EXIF，避免拍攝地點等資訊外流
-const DISPLAY_MAX_SIDE = 1600;
-const DISPLAY_QUALITY = 80;
+// 網頁顯示用的壓縮版：長邊與畫質由網站設定決定（limits.displayMaxSide、displayQuality）；同時去除 EXIF，避免拍攝地點等資訊外流
 
 // sharp 的快取會讓檔案保持開啟，在 Windows 上會無法刪除照片
 sharp.cache(false);
@@ -41,11 +40,14 @@ function orient(image, orientation) {
   return image;
 }
 
-/** 下載時可以轉換成的格式 */
+/** 下載時可以轉換成的格式；limits 是網站設定的數值 */
 export const CONVERSIONS = {
-  jpg: (image) => image.jpeg({ quality: 92, mozjpeg: true }),
+  jpg: (image, limits) => image.jpeg({ quality: limits.convertJpegQuality, mozjpeg: true }),
   png: (image) => image.png(),
 };
+
+/** 位元組換成 MB，顯示在錯誤訊息裡；小數一位，不會因為四捨五入看起來剛好等於上限 */
+export const megabytes = (bytes) => (Math.ceil(bytes / 1024 / 1024 * 10) / 10).toFixed(1);
 
 /** 下載時的檔名：保留原名，但副檔名以實際格式為準 */
 function downloadName(name, ext) {
@@ -116,7 +118,7 @@ export function createStorage({ db, dataDir }) {
       const image = await openImage(storedName);
       if (keepMetadata) image.keepExif().keepIccProfile();
       else image.keepIccProfile();
-      return CONVERSIONS[format](image).toBuffer();
+      return CONVERSIONS[format](image, await getLimits(db)).toBuffer();
     });
     converting = task.catch(() => {});
     return task;
@@ -125,10 +127,11 @@ export function createStorage({ db, dataDir }) {
   async function createDisplay(storedName) {
     const target = displayPathOf(storedName);
     const temp = `${target}.${randomUUID()}.tmp`; // 同時有多個請求時，不會讀到寫到一半的檔案
+    const { displayMaxSide, displayQuality } = await getLimits(db);
     try {
       await (await openImage(storedName, { animated: true }))
-        .resize({ width: DISPLAY_MAX_SIDE, height: DISPLAY_MAX_SIDE, fit: 'inside', withoutEnlargement: true })
-        .webp({ quality: DISPLAY_QUALITY })
+        .resize({ width: displayMaxSide, height: displayMaxSide, fit: 'inside', withoutEnlargement: true })
+        .webp({ quality: displayQuality })
         .toFile(temp);
       await rename(temp, target);
     } catch (error) {
@@ -136,6 +139,12 @@ export function createStorage({ db, dataDir }) {
       throw error;
     }
     return target;
+  }
+
+  /** 網站設定的壓縮版尺寸或畫質改變時呼叫：刪除所有壓縮版，之後被瀏覽時再依新的設定產生 */
+  async function clearDisplays() {
+    const names = await readdir(displayDir).catch(() => []);
+    await Promise.all(names.map((name) => rm(join(displayDir, name), { force: true })));
   }
 
   const displayUrlOf = ({ storedName }) => `/files/display/${displayIdOf(storedName)}.webp`;
@@ -189,6 +198,7 @@ export function createStorage({ db, dataDir }) {
     pathOf,
     displayPath,
     createDisplay,
+    clearDisplays,
     convertImage,
     stripsExif,
     previewOf,

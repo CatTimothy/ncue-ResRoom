@@ -1,6 +1,8 @@
 import { extname } from 'node:path';
 import { fail } from '../../lib/errors.js';
 import { withPermission } from '../../lib/guards.js';
+import { getLimits } from '../../lib/limits.js';
+import { megabytes } from '../../lib/storage.js';
 import { paging } from '../../lib/search.js';
 
 export const documentsTypeDefs = /* GraphQL */ `
@@ -38,6 +40,9 @@ export function createDocumentsResolvers({ db, storage }) {
     Mutation: withPermission('MANAGE_DOCUMENTS', {
       async uploadDocument(_, { file, title, category }) {
         const ext = extname(file.name).toLowerCase();
+        const { documentMaxMb } = await getLimits(db);
+        // documentMaxMb 是 0 時不限大小
+        if (documentMaxMb > 0 && file.size > documentMaxMb * 1024 * 1024) fail(`每份文件不可大於 ${documentMaxMb} MB（「${file.name}」是 ${megabytes(file.size)} MB）`);
         const bytes = Buffer.from(await file.arrayBuffer());
         return storage.save(bytes, ext, (storedName) => db.prepare(`
           INSERT INTO documents (stored_name, title, category, filename, size)

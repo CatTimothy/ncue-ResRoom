@@ -1,5 +1,5 @@
 import { hasPermission } from '../lib/guards.js';
-import { MAX_LINK_UPLOAD_BYTES, uploadTokenAllows } from '../extensions/photos/upload-links.js';
+import { maxLinkUploadBytes, uploadTokenAllows } from '../extensions/photos/upload-links.js';
 import { UPLOAD_PERMISSIONS } from '../lib/permissions.js';
 import { respond } from './respond.js';
 
@@ -30,7 +30,7 @@ async function rejection(req, { db, sessions, allowedOrigins }) {
   if (isUpload) {
     const token = req.headers['x-upload-token'];
     if (token !== undefined) {
-      if (length > MAX_LINK_UPLOAD_BYTES + LINK_UPLOAD_OVERHEAD) return [413, 'Payload too large'];
+      if (length > await maxLinkUploadBytes(db) + LINK_UPLOAD_OVERHEAD) return [413, 'Payload too large'];
       return (await uploadTokenAllows(db, token)) ? null : [403, 'Forbidden'];
     }
     const context = await sessions.current(req.headers.cookie);

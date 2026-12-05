@@ -20,11 +20,11 @@ test('album managers can share an upload link that lets anyone add photos until 
   const editor = await loginWith('links.editor', ['MANAGE_PAGES']);
   assert.equal((await gql(CREATE, { albumId: album.id }, editor)).errors[0].extensions.code, 'FORBIDDEN');
   assert.equal((await gql(LINKS, { id: album.id }, editor)).errors[0].extensions.code, 'FORBIDDEN');
-  assert.match((await gql(CREATE, { albumId: album.id, days: 366 })).errors[0].message, /1 到 365/);
+  assert.match((await gql(CREATE, { albumId: album.id, days: 366 })).errors[0].message, /不可大於 365 天/);
   const yearLong = (await gql(CREATE, { albumId: album.id, days: 365 })).data.createAlbumUploadLink.link;
   assert.ok(new Date(yearLong.expiresAt) - Date.now() > 364 * 24 * 60 * 60 * 1000);
   await gql('mutation ($id: ID!) { deleteAlbumUploadLink(id: $id) }', { id: yearLong.id });
-  assert.match((await gql(CREATE, { albumId: album.id, max: 0 })).errors[0].message, /1 到 1000/);
+  assert.match((await gql(CREATE, { albumId: album.id, max: 0 })).errors[0].message, /不可小於 1 張/);
   assert.match((await gql(CREATE, { albumId: '99999' })).errors[0].message, /找不到/);
 
   const { token, link } = (await gql(CREATE, { albumId: album.id, days: 1, max: 2 })).data.createAlbumUploadLink;

@@ -1,6 +1,7 @@
 import { fail, gqlError } from '../lib/errors.js';
 import { requirePermission, requireUser, withPermission } from '../lib/guards.js';
 import { checkPasswordStrength, hashPassword, MAX_PASSWORD_LENGTH, usesDefaultPassword, verifyPassword } from '../lib/password.js';
+import { getLimits } from '../lib/limits.js';
 import { ALL_PERMISSIONS, normalizePermissions } from '../lib/permissions.js';
 
 export const authTypeDefs = /* GraphQL */ `
@@ -44,25 +45,27 @@ export const authTypeDefs = /* GraphQL */ `
   }
 `;
 
-const MAX_ATTEMPTS = 10;
-const WINDOW_MS = 15 * 60 * 1000;
 
 export function createAuthResolvers({ db, sessions }) {
   const attempts = new Map();
 
-  /** 累計一次登入嘗試，回傳是否仍在限制內 */
-  function recordAttempt(key) {
+  /** 累計一次登入嘗試，超過限制時丟出錯誤，說明還要等幾分鐘；次數與時間由網站設定決定（limits.loginMaxAttempts、loginWindowMinutes） */
+  async function recordAttempt(key) {
+    const { loginMaxAttempts, loginWindowMinutes } = await getLimits(db);
+    const windowMs = loginWindowMinutes * 60 * 1000;
     const now = Date.now();
     if (attempts.size > 10000) {
       for (const [k, entry] of attempts) if (entry.resetAt <= now) attempts.delete(k);
     }
     const entry = attempts.get(key);
     if (!entry || entry.resetAt <= now) {
-      attempts.set(key, { count: 1, resetAt: now + WINDOW_MS });
-      return true;
+      attempts.set(key, { count: 1, resetAt: now + windowMs });
+      return;
     }
     entry.count += 1;
-    return entry.count <= MAX_ATTEMPTS;
+    if (entry.count <= loginMaxAttempts) return;
+    const minutes = Math.ceil((entry.resetAt - now) / 60000);
+    throw gqlError(`${loginWindowMinutes} 分鐘內嘗試超過 ${loginMaxAttempts} 次，請 ${minutes} 分鐘後再試`, 'TOO_MANY_REQUESTS');
   }
 
   return {
@@ -81,7 +84,7 @@ export function createAuthResolvers({ db, sessions }) {
     Mutation: {
       async login(_, { username, password }, context) {
         const key = `${context.req.socket.remoteAddress}:${username}`;
-        if (!recordAttempt(key)) throw gqlError('嘗試次數過多，請 15 分鐘後再試', 'TOO_MANY_REQUESTS');
+        await recordAttempt(key);
 
         const user = await db.prepare('SELECT * FROM users WHERE username = $1').get(username);
         let valid = false;
@@ -111,7 +114,7 @@ export function createAuthResolvers({ db, sessions }) {
 
         // 登入狀態被盜用時，也不能用這裡無限次猜測密碼
         const key = `change-password:${username}`;
-        if (!recordAttempt(key)) throw gqlError('嘗試次數過多，請 15 分鐘後再試', 'TOO_MANY_REQUESTS');
+        await recordAttempt(key);
         const valid = currentPassword.length <= MAX_PASSWORD_LENGTH && await verifyPassword(currentPassword, passwordHash);
         if (!valid) fail('目前的密碼不正確');
         attempts.delete(key);

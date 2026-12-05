@@ -3,11 +3,16 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { fail, gqlError } from '../../lib/errors.js';
 import { requirePermission, withPermission } from '../../lib/guards.js';
+import { getLimits, rangeError } from '../../lib/limits.js';
+import { megabytes } from '../../lib/storage.js';
 
 const hashToken = (token) => createHash('sha256').update(token).digest();
 
-/** 經由上傳連結上傳的單一檔案上限；有帳號的人上傳照片不限大小 */
-export const MAX_LINK_UPLOAD_BYTES = 100 * 1024 * 1024;
+/** 經由上傳連結上傳的單一檔案上限（網站設定的 limits.linkMaxFileMb）；有帳號的人上傳照片不限大小 */
+export async function maxLinkUploadBytes(db) {
+  const { linkMaxFileMb } = await getLimits(db);
+  return linkMaxFileMb === 0 ? Infinity : linkMaxFileMb * 1024 * 1024; // 0 表示不限
+}
 
 const VALID = 'expires_at > now() AND upload_count < max_uploads';
 
@@ -52,8 +57,8 @@ export const uploadLinksTypeDefs = /* GraphQL */ `
   }
 
   extend type Mutation {
-    "需要 MANAGE_ALBUMS。days 是有效天數（1 到 365），maxUploads 是最多可以上傳幾張（1 到 1000）"
-    createAlbumUploadLink(albumId: ID!, days: Int = 7, maxUploads: Int = 100): CreatedAlbumUploadLink!
+    "需要 MANAGE_ALBUMS。days 是有效天數，maxUploads 是最多可以上傳幾張；上限與沒有提供時的預設值在網站設定（limits）"
+    createAlbumUploadLink(albumId: ID!, days: Int, maxUploads: Int): CreatedAlbumUploadLink!
     "需要 MANAGE_ALBUMS；刪除後連結立刻失效，已上傳的照片保留"
     deleteAlbumUploadLink(id: ID!): Boolean!
     "不需要登入，用上傳連結的權杖上傳一張照片；請求要帶 X-Upload-Token 標頭"
@@ -78,8 +83,13 @@ export function createUploadLinksResolvers({ db, storage }) {
 
     Mutation: {
       ...withPermission('MANAGE_ALBUMS', {
-        async createAlbumUploadLink(_, { albumId, days, maxUploads }, context) {
-          if (!Number.isInteger(days) || days < 1 || days > 365) fail('有效天數須為 1 到 365 天');
+        async createAlbumUploadLink(_, { albumId, days: givenDays, maxUploads: givenUploads }, context) {
+          const limits = await getLimits(db);
+          const days = givenDays ?? limits.linkDefaultDays;
+          const maxUploads = givenUploads ?? limits.linkDefaultUploads;
+          const problem = rangeError('有效天數', days, 1, limits.linkMaxDays, '天')
+            ?? rangeError('最多上傳張數', maxUploads, 1, limits.linkMaxUploads, '張');
+          if (problem) fail(problem);
           const token = randomBytes(24).toString('base64url');
           const link = await db.prepare(`
             INSERT INTO album_upload_links (token_hash, album_id, created_by, expires_at, max_uploads)
@@ -104,7 +114,8 @@ export function createUploadLinksResolvers({ db, storage }) {
         `).get(hashToken(token));
         if (!link) throw gqlError('這個上傳連結已失效、過期或已達上傳張數上限', 'FORBIDDEN');
         try {
-          if (file.size > MAX_LINK_UPLOAD_BYTES) fail(`每張照片不可超過 ${MAX_LINK_UPLOAD_BYTES / 1024 / 1024} MB`);
+          const maxBytes = await maxLinkUploadBytes(db);
+          if (file.size > maxBytes) fail(`每張照片不可大於 ${maxBytes / 1024 / 1024} MB（「${file.name}」是 ${megabytes(file.size)} MB）`);
           return await storage.saveImage(file, (storedName, filename) => db.prepare(`
             INSERT INTO photos (stored_name, alt, album_id, filename) VALUES ($1, $2, $3, $4) RETURNING *
           `).get(storedName, alt, link.albumId, filename));

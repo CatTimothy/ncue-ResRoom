@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue';
 import { fetchUploadLinkInfo, uploadPhotoWithLink } from '../../lib/api.js';
+import { siteLimits } from '../../lib/siteConfig.js';
 import { fileBaseName, parseAlbum, rocDateText, rocDateTimeText } from '../../shared/format.js';
 
 /** 沒有帳號的人用分享上傳連結上傳照片的頁面（/photos/upload/:token） */
@@ -37,6 +38,10 @@ async function upload() {
     for (const [i, file] of files.value.entries()) {
       progress.value = `正在上傳第 ${i + 1} 張，共 ${files.value.length} 張…`;
       try {
+        const maxMb = siteLimits.value.linkMaxFileMb;
+        if (maxMb > 0 && file.size > maxMb * 1024 * 1024) {
+          throw new Error(`每張照片不可大於 ${maxMb} MB（這張是 ${(Math.ceil(file.size / 1024 / 1024 * 10) / 10).toFixed(1)} MB）`);
+        }
         await uploadPhotoWithLink(props.token, file, fileBaseName(file.name));
         done++;
       } catch (error) {
@@ -69,7 +74,7 @@ async function upload() {
       <label class="field">
         <span>選擇照片</span>
         <input type="file" accept="image/*,.dng" multiple :disabled="busy" @change="pick" />
-        <small>接受 JPEG、PNG、GIF、WebP、AVIF、TIFF 與 DNG，每張最多 100 MB。照片說明會使用檔名。</small>
+        <small>接受 JPEG、PNG、GIF、WebP、AVIF、TIFF 與 DNG，{{ siteLimits.linkMaxFileMb ? `每張最多 ${siteLimits.linkMaxFileMb} MB。` : '不限大小。' }}照片說明會使用檔名。</small>
       </label>
       <div class="editor__actions">
         <button type="submit" class="button" :disabled="busy || !files.length || files.length > info.remaining">

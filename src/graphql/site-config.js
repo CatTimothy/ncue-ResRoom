@@ -1,5 +1,25 @@
 import { snakeizeKeys } from '../db/index.js';
+import { fail } from '../lib/errors.js';
 import { withPermission } from '../lib/guards.js';
+import { getLimits, LIMIT_KEYS, LIMITS, limitsError, normalizeLimits } from '../lib/limits.js';
+
+const describe = (key) => {
+  const { label, unit, min, max, unlimited } = LIMITS[key];
+  return `"${label}（${min} 到 ${max}${unit ? ` ${unit}` : ''}${unlimited ? '；0 表示不限' : ''}）"`;
+};
+
+/** web/src/shared/limits.js 的每一項 */
+const limitsTypeDefs = `
+  "網站設定裡可以調整的數值"
+  type SiteLimits {
+    ${LIMIT_KEYS.map((key) => `${describe(key)}\n    ${key}: Int!`).join('\n    ')}
+  }
+
+  "沒有提供的項目維持原本的值"
+  input SiteLimitsInput {
+    ${LIMIT_KEYS.map((key) => `${key}: Int`).join('\n    ')}
+  }
+`;
 
 export const siteConfigTypeDefs = /* GraphQL */ `
   "頁尾列出的老師"
@@ -85,6 +105,7 @@ export const siteConfigTypeDefs = /* GraphQL */ `
     blockAiCrawlers: Boolean!
     "上傳照片時去除 EXIF 等中繼資料（拍攝地點、裝置資訊），轉檔下載時也不保留"
     stripExif: Boolean!
+    limits: SiteLimits!
   }
 
   "欄位同 SiteConfig；圖片網址要用 uploadContentImage 取得"
@@ -112,7 +133,9 @@ export const siteConfigTypeDefs = /* GraphQL */ `
     serveLlmsTxt: Boolean!
     blockAiCrawlers: Boolean!
     stripExif: Boolean! = false
+    limits: SiteLimitsInput
   }
+${limitsTypeDefs}
 
   extend type Query {
     siteConfig: SiteConfig!
@@ -144,19 +167,36 @@ const SAVE = `
       FROM jsonb_array_elements(r.teachers) WITH ORDINALITY AS t (item, n)
     ),
     light_theme = jsonb_strip_nulls($1::jsonb -> 'light_theme'),
-    dark_theme = jsonb_strip_nulls($1::jsonb -> 'dark_theme')
+    dark_theme = jsonb_strip_nulls($1::jsonb -> 'dark_theme'),
+    limits = $2::jsonb
   FROM jsonb_populate_record(NULL::site_config, $1::jsonb - 'light_theme' - 'dark_theme') AS r
   RETURNING c.*
 `;
 
-export function createSiteConfigResolvers({ db }) {
+/** 這些數值改變時，照片的壓縮版要重新產生 */
+const DISPLAY_LIMITS = ['displayMaxSide', 'displayQuality'];
+
+export function createSiteConfigResolvers({ db, storage }) {
   return {
     Query: {
       siteConfig: () => db.prepare('SELECT * FROM site_config').get(),
     },
 
     Mutation: withPermission('MANAGE_SITE_CONFIG', {
-      saveSiteConfig: (_, { input }) => db.prepare(SAVE).get(JSON.stringify(snakeizeKeys(input))),
+      async saveSiteConfig(_, { input: { limits: changes, ...input } }) {
+        const current = await getLimits(db);
+        const limits = { ...current };
+        for (const [key, value] of Object.entries(changes ?? {})) if (value != null) limits[key] = value;
+        const problem = limitsError(limits);
+        if (problem) fail(problem);
+        const saved = await db.prepare(SAVE).get(JSON.stringify(snakeizeKeys(input)), JSON.stringify(limits));
+        if (DISPLAY_LIMITS.some((key) => limits[key] !== current[key])) await storage.clearDisplays();
+        return saved;
+      },
     }),
+
+    SiteConfig: {
+      limits: (config) => normalizeLimits(config.limits),
+    },
   };
 }

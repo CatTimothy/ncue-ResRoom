@@ -1,10 +1,11 @@
 <script setup>
+import { siteLimits } from '../../lib/siteConfig.js';
 import { fetchAlbums } from '../../lib/api.js';
 import ListStatus from '../../components/ListStatus.vue';
 import { usePagedList } from '../../composables/usePagedList.js';
 import AlbumList from './AlbumList.vue';
 
-const albums = usePagedList(() => 'home:albums', fetchAlbums, 6);
+const albums = usePagedList(() => `home:albums:${siteLimits.value.homeAlbums}`, fetchAlbums, () => siteLimits.value.homeAlbums);
 </script>
 
 <template>

@@ -1,4 +1,5 @@
 <script setup>
+import { siteLimits } from '../../lib/siteConfig.js';
 import { onBeforeUnmount, onMounted, ref, useId, useTemplateRef } from 'vue';
 import { deleteAlbum } from '../../lib/api.js';
 import { albumPhotosKey, cache } from '../../lib/cache.js';
@@ -36,7 +37,7 @@ const remove = () => confirmDelete(albumDeleteQuestion(props.album), () => delet
   <section class="album-section" :aria-labelledby="titleId">
     <AlbumHeader :album="album" heading="h2" :heading-id="titleId" linked @edit="$emit('edit', album)" @remove="remove" />
     <div ref="container" class="album-section__photos">
-      <AlbumPhotos v-if="nearViewport" :album-id="album.id" :size="24" />
+      <AlbumPhotos v-if="nearViewport" :album-id="album.id" :size="siteLimits.albumSectionPhotos" />
     </div>
   </section>
 </template>

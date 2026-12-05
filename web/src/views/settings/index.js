@@ -4,6 +4,7 @@ import DataSection from './DataSection.vue';
 import FooterSection from './FooterSection.vue';
 import GeneralSection from './GeneralSection.vue';
 import HomeSection from './HomeSection.vue';
+import LimitsSection from './LimitsSection.vue';
 import PhotosSection from './PhotosSection.vue';
 import ThemeSection from './ThemeSection.vue';
 
@@ -14,6 +15,7 @@ const SECTIONS = [
   { path: 'footer', label: '頁尾', component: FooterSection },
   { path: 'theme', label: '主題', component: ThemeSection },
   { path: 'photos', label: '照片', component: PhotosSection },
+  { path: 'limits', label: '數值', component: LimitsSection },
   { path: 'crawlers', label: '搜尋引擎與 AI', component: CrawlersSection },
   { path: 'data', label: '網站資料', component: DataSection, standalone: true },
 ];

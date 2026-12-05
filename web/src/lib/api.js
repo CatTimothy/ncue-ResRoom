@@ -1,6 +1,7 @@
 import { ref } from 'vue';
 import { cache } from './cache.js';
 import { SITE_DATA_URL } from './siteData.js';
+import { LIMIT_KEYS } from '../shared/limits.js';
 
 /** 目前登入的使用者；null 表示未登入 */
 export const currentUser = ref(null);
@@ -129,7 +130,7 @@ const THEME_FIELDS = 'background surface text primary accent';
 const SITE_CONFIG_FIELDS = `siteTitle logoText faviconUrl logoUrl campusUrl campusAlt heroPrefix heroTitle heroText
   footerTitle phone extension hours teachers { name email extension }
   defaultTheme lightTheme { ${THEME_FIELDS} } darkTheme { ${THEME_FIELDS} }
-  signalSearch signalAiInput signalAiTrain serveLlmsTxt blockAiCrawlers stripExif`;
+  signalSearch signalAiInput signalAiTrain serveLlmsTxt blockAiCrawlers stripExif limits { ${LIMIT_KEYS.join(' ')} }`;
 
 export const fetchSiteConfig = () => query(`{ siteConfig { ${SITE_CONFIG_FIELDS} } }`);
 

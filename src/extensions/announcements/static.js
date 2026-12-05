@@ -3,11 +3,11 @@ import {
   groupByYear, monthDayText, rocDateText, rocDateTimeText, rocShortDate, wasEdited,
 } from '../../../web/src/shared/format.js';
 import { renderAnnouncement } from '../../lib/content.js';
+import { getLimits } from '../../lib/limits.js';
 import {
   articleBody, emptyStatus, excerpt, firstImage, HOME_CRUMB, html, latest, listMeta, page, textOf,
 } from '../../static-site/template.js';
 
-const HOME_ANNOUNCEMENTS = 5;
 
 // 同一則公告的內文用在頁面、描述與 RSS，每次產生時只轉換一次；load() 每次都是新的物件，不會用到舊的內容
 const rendered = new WeakMap();
@@ -93,17 +93,18 @@ export default {
       SELECT * FROM announcements WHERE published_at <= now() ORDER BY published_at DESC, id DESC
     `).all();
     const { next } = await db.prepare('SELECT min(published_at) AS next FROM announcements WHERE published_at > now()').get();
-    return { items, nextChange: next };
+    // 首頁顯示的則數由網站設定決定（limits.homeAnnouncements）
+    return { items, nextChange: next, homeCount: (await getLimits(db)).homeAnnouncements };
   },
 
   /** 首頁「最新消息」區塊 */
-  home: ({ items }) => (u) => html`
+  home: ({ items, homeCount }) => (u) => html`
       <section aria-labelledby="home-news">
         <div class="section-head stop">
           <h2 id="home-news">最新消息</h2>
           ${items.length > 0 && html`<a href="${u.to('/announcements')}">查看所有消息</a>`}
         </div>
-        ${announcementList(items.slice(0, HOME_ANNOUNCEMENTS), u)}
+        ${announcementList(items.slice(0, homeCount), u)}
         ${!items.length && emptyStatus('目前沒有新消息。')}
       </section>`,
 
