@@ -10,12 +10,15 @@ import ItemStatus from '../../components/ItemStatus.vue';
 import { albumDeleteQuestion } from '../../shared/format.js';
 import { confirmDelete } from '../../lib/page.js';
 import { useCachedItem } from '../../composables/useCachedItem.js';
+import { useEditMode } from '../../composables/useEditMode.js';
 
 const props = defineProps({ id: { type: String, required: true } });
 
 const router = useRouter();
 const editor = useTemplateRef('editor');
 const uploadLinks = useTemplateRef('uploadLinks');
+// 編輯模式（?edit=1）才顯示管理按鈕、可以拖曳排序；平常和訪客看到的一樣
+const { active: editing, close } = useEditMode('MANAGE_ALBUMS');
 
 const state = useCachedItem(
   () => `album:${props.id}`,
@@ -43,9 +46,16 @@ const remove = () => confirmDelete(
     </ItemStatus>
 
     <template v-if="status === 'ready'">
-      <AlbumHeader :album="album" shareable @edit="editor.open(album)" @remove="remove" @share="uploadLinks.open()" />
+      <AlbumHeader
+        :album="album"
+        :editing="editing"
+        @edit="editor.open(album)"
+        @remove="remove"
+        @share="uploadLinks.open()"
+        @done="close"
+      />
       <div>
-        <AlbumPhotos :album-id="id" />
+        <AlbumPhotos :album-id="id" :editing="editing" />
       </div>
       <AlbumEditor v-if="can('MANAGE_ALBUMS')" ref="editor" />
       <UploadLinksDialog v-if="can('MANAGE_ALBUMS')" ref="uploadLinks" :album-id="id" />

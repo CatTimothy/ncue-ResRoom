@@ -10,10 +10,10 @@ const props = defineProps({
   headingId: { type: String, default: null },
   /** 標題是否連到單本相簿頁 */
   linked: Boolean,
-  /** 顯示「分享上傳連結」 */
-  shareable: Boolean,
+  /** 單本相簿頁的編輯模式（?edit=1）：顯示管理相簿的按鈕；不在編輯模式時只有「編輯相簿」，帶到這本相簿的編輯模式 */
+  editing: Boolean,
 });
-defineEmits(['edit', 'remove', 'share']);
+defineEmits(['edit', 'remove', 'share', 'done']);
 
 const title = computed(() => parseAlbum(props.album.name));
 </script>
@@ -34,9 +34,20 @@ const title = computed(() => parseAlbum(props.album.name));
       <p v-if="album.description" class="album-head__description">{{ album.description }}</p>
     </div>
     <div v-if="can('MANAGE_ALBUMS')" class="row-actions">
-      <button type="button" class="button button--small button--quiet" :aria-label="`編輯相簿：${album.name}`" @click="$emit('edit')">編輯相簿</button>
-      <button v-if="shareable" type="button" class="button button--small button--quiet" :aria-label="`分享上傳連結：${album.name}`" @click="$emit('share')">分享上傳連結</button>
-      <button type="button" class="button button--small button--quiet" :aria-label="`刪除相簿：${album.name}`" @click="$emit('remove')">刪除相簿</button>
+      <template v-if="editing">
+        <button type="button" class="button button--small button--quiet" :aria-label="`修改相簿資訊：${album.name}`" @click="$emit('edit')">相簿資訊</button>
+        <button type="button" class="button button--small button--quiet" :aria-label="`分享上傳連結：${album.name}`" @click="$emit('share')">分享上傳連結</button>
+        <button type="button" class="button button--small button--quiet" :aria-label="`刪除相簿：${album.name}`" @click="$emit('remove')">刪除相簿</button>
+        <button type="button" class="button button--small" @click="$emit('done')">完成編輯</button>
+      </template>
+      <RouterLink
+        v-else
+        class="button button--small button--quiet"
+        :to="{ path: `/photos/${album.id}`, query: { edit: '1' } }"
+        :aria-label="`編輯相簿：${album.name}`"
+      >
+        編輯相簿
+      </RouterLink>
     </div>
   </header>
 </template>

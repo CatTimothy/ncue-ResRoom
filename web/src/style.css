@@ -2143,6 +2143,49 @@ h2 {
   gap: 1rem;
 }
 
+/* 照片與左右兩側的切換按鈕 */
+.lightbox__stage {
+  position: relative;
+  min-height: 0;
+}
+
+.lightbox__nav {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  cursor: pointer;
+  opacity: 0.85;
+  transform: translateY(-50%);
+}
+
+.lightbox__nav--prev {
+  left: 0.5rem;
+}
+
+.lightbox__nav--next {
+  right: 0.5rem;
+}
+
+.lightbox__nav:hover,
+.lightbox__nav:focus-visible {
+  background: var(--inverse-text);
+  color: var(--inverse-bg);
+  opacity: 1;
+}
+
+.lightbox__nav .icon {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
 .lightbox__image {
   width: 100%;
   height: 100%;

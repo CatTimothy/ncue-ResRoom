@@ -15,6 +15,8 @@ const props = defineProps({
   albumId: { type: String, default: null },
   /** 文章內文的照片說明存在內文裡，由文章決定怎麼儲存 (photo, alt) => Promise；沒有權限時不提供 */
   saveAlt: { type: Function, default: null },
+  /** 相簿的編輯模式：才顯示新增、選取、排序、編輯與刪除 */
+  editing: Boolean,
 });
 
 const MORPH = 'photo-zoom';
@@ -40,7 +42,9 @@ const downloads = computed(() => {
   ];
 });
 const current = computed(() => props.photos[index.value]);
-const manageable = computed(() => Boolean(can('MANAGE_ALBUMS') && props.albumId));
+/** 可以上傳照片：不用進入編輯模式，相簿清單頁也有「新增照片」 */
+const canUpload = computed(() => Boolean(can('MANAGE_ALBUMS') && props.albumId));
+const manageable = computed(() => canUpload.value && props.editing);
 const saveCaption = computed(() => props.saveAlt ?? (manageable.value
   ? (photo, alt) => updatePhoto({ id: photo.id, alt, albumId: photo.albumId })
   : null));
@@ -132,6 +136,14 @@ function toggleAll() {
   selected.value = allSelected.value ? [] : props.photos.map((photo) => photo.id);
 }
 
+// 離開編輯模式時結束選取
+watch(manageable, (value) => {
+  if (!value) {
+    selecting.value = false;
+    selected.value = [];
+  }
+});
+
 // 照片清單更新後（例如刪除、移走）拿掉已經不在的
 watch(() => props.photos, (photos) => {
   selected.value = selected.value.filter((id) => photos.some((photo) => photo.id === id));
@@ -197,7 +209,7 @@ function onDragEnd() {
 </script>
 
 <template>
-  <div v-if="albumId && (manageable || photos.length)" class="photo-toolbar">
+  <div v-if="albumId && (canUpload || photos.length)" class="photo-toolbar">
     <div v-if="photos.length" class="photo-views" role="group" aria-label="照片的顯示方式">
       <button
         v-for="option in PHOTO_VIEWS"
@@ -210,8 +222,8 @@ function onDragEnd() {
         {{ option.label }}
       </button>
     </div>
-    <div v-if="manageable" class="row-actions">
-      <button v-if="photos.length" type="button" class="button button--small button--quiet" :aria-pressed="selecting" @click="toggleSelecting">
+    <div v-if="canUpload" class="row-actions">
+      <button v-if="manageable && photos.length" type="button" class="button button--small button--quiet" :aria-pressed="selecting" @click="toggleSelecting">
         {{ selecting ? '結束選取' : '選取' }}
       </button>
       <button type="button" class="button button--small" @click="editor.open()">新增照片</button>
@@ -278,15 +290,24 @@ function onDragEnd() {
     @click.self="close"
   >
     <template v-if="current">
-      <img ref="image" class="lightbox__image" :src="current.url" :alt="current.alt" />
+      <div class="lightbox__stage">
+        <img ref="image" class="lightbox__image" :src="current.url" :alt="current.alt" />
+        <!-- 左右兩側切換照片；鍵盤也可以用左右方向鍵 -->
+        <template v-if="photos.length > 1">
+          <button type="button" class="lightbox__nav lightbox__nav--prev" aria-label="上一張" @click="step(-1)">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
+          </button>
+          <button type="button" class="lightbox__nav lightbox__nav--next" aria-label="下一張" @click="step(1)">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+          </button>
+        </template>
+      </div>
       <div class="lightbox__bar">
         <div class="lightbox__caption" aria-live="polite">
           <PhotoCaption ref="caption" :photo="current" :save="saveCaption" />
           <span class="lightbox__count">第 {{ index + 1 }} 張，共 {{ photos.length }} 張</span>
         </div>
         <div class="lightbox__actions">
-          <button type="button" class="button" :disabled="photos.length < 2" @click="step(-1)">上一張</button>
-          <button type="button" class="button" :disabled="photos.length < 2" @click="step(1)">下一張</button>
           <a v-if="downloads.length === 1" class="button" :href="downloads[0].href" download>{{ downloads[0].label }}</a>
           <div v-else ref="downloadMenu" class="dropdown">
             <button type="button" class="button" aria-haspopup="menu" aria-controls="lightbox-download-menu" :aria-expanded="downloadMenuOpen" @click="toggleDownloadMenu">
@@ -305,6 +326,6 @@ function onDragEnd() {
     </template>
   </dialog>
 
-  <PhotoEditor v-if="manageable" ref="editor" :album-id="albumId" />
+  <PhotoEditor v-if="canUpload" ref="editor" :album-id="albumId" />
   <PhotoBatchDialog v-if="manageable" ref="batchDialog" :album-id="albumId" @done="selected = []" />
 </template>

@@ -8,6 +8,8 @@ import PhotoGallery from '../../components/PhotoGallery.vue';
 const props = defineProps({
   albumId: { type: String, required: true },
   size: { type: Number, default: 48 },
+  /** 單本相簿頁的編輯模式 */
+  editing: Boolean,
 });
 
 const photos = usePagedList(
@@ -18,6 +20,6 @@ const photos = usePagedList(
 </script>
 
 <template>
-  <PhotoGallery :photos="photos.items.value" :album-id="albumId" />
+  <PhotoGallery :photos="photos.items.value" :album-id="albumId" :editing="editing" />
   <ListStatus :list="photos" empty-text="這本相簿還沒有照片。" what="照片" />
 </template>
