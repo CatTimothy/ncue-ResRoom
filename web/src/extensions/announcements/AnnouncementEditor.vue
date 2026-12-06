@@ -1,6 +1,6 @@
 <script setup>
 import { defineAsyncComponent, ref } from 'vue';
-import { fetchAnnouncementSource, saveAnnouncement } from '../../lib/api.js';
+import { fetchAnnouncementSource, saveAnnouncement } from './api.js';
 import { fromLocalInput, toLocalInput } from '../../shared/format.js';
 import { useLeaveGuard } from '../../composables/useEditMode.js';
 import { useEditor } from '../../composables/useEditor.js';

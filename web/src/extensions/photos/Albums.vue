@@ -1,7 +1,8 @@
 <script setup>
 import { computed, useTemplateRef } from 'vue';
 import { useRoute } from 'vue-router';
-import { can, fetchAlbums } from '../../lib/api.js';
+import { can } from '../../lib/api.js';
+import { fetchAlbums } from './api.js';
 import AlbumEditor from './AlbumEditor.vue';
 import AlbumSection from './AlbumSection.vue';
 import ListStatus from '../../components/ListStatus.vue';

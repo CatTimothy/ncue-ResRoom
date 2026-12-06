@@ -1,6 +1,7 @@
 <script setup>
 import { computed, reactive, useTemplateRef } from 'vue';
-import { can, deleteDocument, deleteDocuments, fetchDocuments } from '../../lib/api.js';
+import { can } from '../../lib/api.js';
+import { deleteDocument, deleteDocuments, fetchDocuments } from './api.js';
 import DocumentEditor from './DocumentEditor.vue';
 import ListStatus from '../../components/ListStatus.vue';
 import { deleteQuestion, fileSizeText, groupDocuments } from '../../shared/format.js';

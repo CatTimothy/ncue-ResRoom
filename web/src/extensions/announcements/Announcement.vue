@@ -1,7 +1,8 @@
 <script setup>
 import { ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { can, deleteAnnouncement, fetchAnnouncement, fetchAnnouncementSource, recordAnnouncementView, saveAnnouncement } from '../../lib/api.js';
+import { can } from '../../lib/api.js';
+import { deleteAnnouncement, fetchAnnouncement, fetchAnnouncementSource, recordAnnouncementView, saveAnnouncement } from './api.js';
 import { replaceImageAlt } from '../../lib/articleSegments.js';
 import AnnouncementEditor from './AnnouncementEditor.vue';
 import ArticleBody from '../../components/ArticleBody.vue';

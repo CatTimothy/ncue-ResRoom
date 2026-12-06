@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
-import { can, deletePhoto, deletePhotos, movePhoto, photoZipUrl, updatePhoto } from '../lib/api.js';
+import { can } from '../lib/api.js';
+import { deletePhoto, deletePhotos, movePhoto, photoZipUrl, updatePhoto } from '../extensions/photos/api.js';
 import { useDropdown } from '../composables/useDropdown.js';
 import { canAnimate } from '../lib/motion.js';
 import { confirmDelete } from '../lib/page.js';

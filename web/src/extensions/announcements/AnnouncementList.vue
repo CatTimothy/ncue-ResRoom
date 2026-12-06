@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
-import { can, deleteAnnouncement } from '../../lib/api.js';
+import { can } from '../../lib/api.js';
+import { deleteAnnouncement } from './api.js';
 import { deleteQuestion, groupByYear, isScheduled, monthDayText, rocDateText, rocShortDate, wasEdited } from '../../shared/format.js';
 import { confirmDelete } from '../../lib/page.js';
 

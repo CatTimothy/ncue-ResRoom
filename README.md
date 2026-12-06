@@ -285,7 +285,7 @@ web/src/
 ├─ main.js、App.vue、router.js、style.css   # 入口、外框、路由與全站樣式
 ├─ views/             # 有自己網址的頁面（首頁、所有頁面、網站設定等）
 ├─ components/        # 共用的元件（編輯視窗、文字編輯器、帳號管理等）
-├─ extensions/        # 擴充功能的畫面；meta.js、index.js 由 npm run extensions:sync 產生
+├─ extensions/        # 擴充功能的畫面、請求（api.js）與樣式（style.css）；最上層的 meta.js、index.js 由 npm run extensions:sync 產生
 ├─ composables/       # Vue 組合函式 use*.js（快取的內容、分頁清單、編輯狀態等）
 ├─ lib/               # 前端用的工具：GraphQL 與快取（api.js、cache.js）、網站設定、主題、文字編輯器的格式等
 └─ shared/            # 伺服器也會 import 的模組：日期格式、網址與選單、權限、網站資料的項目與 ZIP 目錄。

@@ -3,7 +3,8 @@
 import { EditorContent, useEditor } from '@tiptap/vue-3';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useDropdown } from '../composables/useDropdown.js';
-import { can, uploadContentImage, uploadDocuments } from '../lib/api.js';
+import { can, uploadContentImage } from '../lib/api.js';
+import { uploadDocuments } from '../extensions/documents/api.js';
 import { DOCUMENT_ACCEPT, parseDocumentName } from '../shared/format.js';
 import { markdownToContent, richTextExtensions } from '../lib/richText.js';
 import { isExtensionEnabled } from '../lib/siteConfig.js';

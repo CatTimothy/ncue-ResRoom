@@ -3,6 +3,7 @@ import Announcement from './Announcement.vue';
 import Announcements from './Announcements.vue';
 import HomeSection from './HomeSection.vue';
 import meta from './meta.js';
+import './style.css'; // 這個擴充功能自己的樣式
 
 export default {
   ...meta,

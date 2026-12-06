@@ -2,7 +2,7 @@
 import { ref } from 'vue';
 import EditorDialog from './EditorDialog.vue';
 import { useEditor } from '../composables/useEditor.js';
-import { fetchAlbums, movePhotos, updatePhotoAlts } from '../lib/api.js';
+import { fetchAlbums, movePhotos, updatePhotoAlts } from '../extensions/photos/api.js';
 import { fileBaseName } from '../shared/format.js';
 
 // 相簿照片的批次處理：逐張改說明、移到另一本相簿。刪除與下載不用填資料，由 PhotoGallery.vue 直接處理

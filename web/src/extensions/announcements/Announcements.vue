@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { fetchAnnouncements } from '../../lib/api.js';
+import { fetchAnnouncements } from './api.js';
 import AnnouncementEditor from './AnnouncementEditor.vue';
 import AnnouncementList from './AnnouncementList.vue';
 import ListStatus from '../../components/ListStatus.vue';

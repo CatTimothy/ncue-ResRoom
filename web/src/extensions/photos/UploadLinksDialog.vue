@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, useTemplateRef } from 'vue';
-import { createUploadLink, deleteUploadLink, fetchUploadLinks, updateUploadLink, uploadLinkUrl } from '../../lib/api.js';
+import { createUploadLink, deleteUploadLink, fetchUploadLinks, updateUploadLink, uploadLinkUrl } from './api.js';
 import { extensionSettings } from '../../lib/siteConfig.js';
 import { fromLocalInput, rocDateTimeText, toLocalInput } from '../../shared/format.js';
 import EditorDialog from '../../components/EditorDialog.vue';

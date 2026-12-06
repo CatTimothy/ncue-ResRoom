@@ -1,0 +1,141 @@
+/* 擴充功能自己的樣式，由 ./index.js 載入；網站共用的樣式（.page、.document-list 等）在 web/src/style.css */
+
+/* 同一年的公告：左側的線條連起整年，線條中斷處就是換年 */
+.announcement-year {
+  --year-line: 3px;
+  padding-left: 0.75rem;
+  border-left: var(--year-line) solid var(--primary);
+}
+
+.announcement-year + .announcement-year {
+  margin-top: 2rem;
+}
+
+.announcement-year__label {
+  margin: 0 0 0.5rem;
+  font-family: var(--display);
+  font-size: 1.25rem;
+  line-height: 1.25;
+}
+
+/* 公告清單：每則是引導線上的一個小站 */
+.announcement-list li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: baseline;
+  margin-inline: -0.75rem;
+  padding: 1rem 0.75rem;
+  border-top: 1px solid var(--line);
+  background: linear-gradient(var(--accent), var(--accent)) left / 0 100% no-repeat;
+}
+
+.announcement-list.has-actions li {
+  grid-template-columns: 7.5rem minmax(0, 1fr) auto;
+}
+
+.announcement-list li:hover,
+.announcement-list li:focus-within {
+  background-size: 100% 100%;
+  color: var(--on-accent);
+}
+
+.announcement-list li::before {
+  position: absolute;
+  top: 1.75rem;
+  /* 清單項目的左緣貼著年份線條，往左退回引導線的中央 */
+  left: calc(-1 * (var(--year-line) + var(--rail-gap) + var(--rail-width) / 2 + 0.375rem));
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 0 0.2rem var(--background);
+  content: '';
+}
+
+.date__day {
+  font-family: var(--display);
+  font-size: 1.5rem;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.announcement-list a {
+  color: inherit;
+  font-size: 1.25rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 40rem) {
+  .announcement-list li,
+  .announcement-list.has-actions li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+
+  .date__day {
+    font-size: 1.25rem;
+  }
+}
+
+/* 公告資訊 */
+.announcement__label {
+  margin: 0 0 0.25rem;
+  color: var(--text-soft);
+  font-size: 0.9375rem;
+}
+
+.announcement-info {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 1.5rem 0 0;
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.announcement-info > div {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.announcement-info dt {
+  padding: 0.5rem 0.75rem;
+  background: var(--background);
+  color: var(--text-soft);
+  font-size: 0.9375rem;
+}
+
+.announcement-info dd {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 40rem) {
+  .announcement-info {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.announcement__body-title {
+  margin: 2rem 0 0.75rem;
+  font-size: 1.25rem;
+}
+
+/* 標題右邊的 RSS 圖示；四周留白，觸控時比較好按 */
+.rss-link {
+  display: grid;
+  align-self: center;
+  padding: 0.375rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .announcement-list li {
+    transition: background-size 0.25s ease-out;
+  }
+}

@@ -27,6 +27,8 @@ web/src/extensions/
 └─ event-signup/
    ├─ meta.js              # 基本資料（伺服器也讀這個檔）
    ├─ index.js             # 網址與首頁區塊
+   ├─ api.js               # 選填：這個擴充功能的 GraphQL 請求
+   ├─ style.css            # 選填：這個擴充功能自己的樣式，由 index.js 載入
    └─ EventSignupPage.vue  # 畫面，可以有多個
 src/extensions/
 ├─ index.js                # 自動產生：伺服器部分的清單
@@ -141,11 +143,14 @@ export default {
 | `../../lib/api.js` 的 `query(查詢, 變數)` | 送出 GraphQL 查詢，回傳唯一一個欄位的值 |
 | `../../lib/api.js` 的 `mutate(查詢, 變數, 提示文字)` | 會改變內容的請求：完成後清除快取、更新畫面並顯示提示 |
 | `../../lib/api.js` 的 `can(權限)` | 目前的帳號有沒有這項權限，決定要不要顯示管理按鈕 |
+| `../../lib/api.js` 的 `searchList`、`deleter`、`sendFile`、`publish` | 可搜尋的清單查詢、依 id 刪除的 mutation、上傳單一檔案、內容改變後清除快取並顯示提示 |
 | `../../lib/siteConfig.js` 的 `isExtensionEnabled(key)` | 其他擴充功能是否啟用 |
 | `../../composables/useCachedItem.js`、`../../composables/usePagedList.js` | 有本地快取的單筆內容、可以載入更多的清單 |
 | `../../components/` | `EditorForm`、`EditorDialog`、`ListStatus`、`RichTextEditor`（文字編輯器）等元件 |
 
-樣式寫在 `web/src/style.css`，沿用 `page`、`stop`、`document-list` 等既有的 class，深色模式才會一致。
+- 請求寫在擴充功能自己的 `api.js`，用上表 `../../lib/api.js` 的工具組成，參考 `photos/api.js`。核心元件需要時也從這裡匯入。
+
+樣式寫在擴充功能自己的 `style.css`，在 `index.js` 用 `import './style.css';` 載入。建置時會和網站共用的 `web/src/style.css` 合成同一個檔案，排在共用樣式後面，沒有 JavaScript 時的頁面與靜態網站也有。沿用 `page`、`stop`、`document-list` 等既有的 class 與顏色變數（`var(--text)` 等），深色模式才會一致；幾個擴充功能或核心元件共用的樣式留在 `web/src/style.css`。
 
 ## 伺服器部分：src/extensions/&lt;名稱&gt;/index.js
 

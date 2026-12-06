@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { setDocumentsCategory, updateDocument, uploadDocuments } from '../../lib/api.js';
+import { setDocumentsCategory, updateDocument, uploadDocuments } from './api.js';
 import { DOCUMENT_ACCEPT, MAX_DOCUMENT_TITLE_LENGTH, normalizeCategory, parseDocumentName } from '../../shared/format.js';
 import { useEditor } from '../../composables/useEditor.js';
 import { extensionSettings } from '../../lib/siteConfig.js';

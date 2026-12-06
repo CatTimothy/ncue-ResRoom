@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { saveAlbum } from '../../lib/api.js';
+import { saveAlbum } from './api.js';
 import { taipeiDay } from '../../shared/format.js';
 import { useEditor } from '../../composables/useEditor.js';
 import EditorDialog from '../../components/EditorDialog.vue';

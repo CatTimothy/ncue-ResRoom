@@ -1,7 +1,8 @@
 <script setup>
 import { extensionSettings } from '../../lib/siteConfig.js';
 import { computed, onBeforeUnmount, onMounted, ref, useId, useTemplateRef } from 'vue';
-import { can, deleteAlbum } from '../../lib/api.js';
+import { can } from '../../lib/api.js';
+import { deleteAlbum } from './api.js';
 import { albumDeleteQuestion } from '../../shared/format.js';
 import { confirmDelete } from '../../lib/page.js';
 import { albumPhotosKey, cache } from '../../lib/cache.js';

@@ -237,15 +237,6 @@ h2 {
   min-width: 0;
 }
 
-/* 文件下載 */
-.document-group + .document-group {
-  margin-top: 2.5rem;
-}
-
-.document-group h2 {
-  margin-bottom: 0.75rem;
-}
-
 .document-list li {
   display: flex;
   flex-wrap: wrap;
@@ -269,19 +260,6 @@ h2 {
   background: color-mix(in srgb, var(--primary) 8%, transparent);
 }
 
-.document-group__head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 0.75rem;
-}
-
-.document-group__head h2 {
-  margin-bottom: 0;
-}
-
 .document-check {
   display: inline-flex;
   gap: 0.5rem;
@@ -296,23 +274,6 @@ h2 {
   height: 1.25rem;
   margin: 0;
   accent-color: var(--primary);
-}
-
-/* 多選時固定在畫面上方，捲到下面的分類也按得到 */
-.selection-bar {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 1rem;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
-  background: var(--surface);
 }
 
 /* 表單 */
@@ -862,11 +823,6 @@ h2 {
   border-radius: 0.5rem;
 }
 
-.embed-dialog__preview--pdf {
-  aspect-ratio: auto;
-  height: min(50vh, 28rem);
-}
-
 .embed-dialog__empty {
   display: grid;
   place-items: center;
@@ -1236,12 +1192,6 @@ h2 {
   list-style: none;
 }
 
-.album-head__description {
-  margin: 0.5rem 0 0;
-  max-width: 65ch;
-  white-space: pre-line;
-}
-
 .dropdown__menu--up {
   top: auto;
   bottom: calc(100% + 0.5rem);
@@ -1501,41 +1451,6 @@ h2 {
   list-style: none;
 }
 
-/* 同一年的公告：左側的線條連起整年，線條中斷處就是換年 */
-.announcement-year {
-  --year-line: 3px;
-  padding-left: 0.75rem;
-  border-left: var(--year-line) solid var(--primary);
-}
-
-.announcement-year + .announcement-year {
-  margin-top: 2rem;
-}
-
-.announcement-year__label {
-  margin: 0 0 0.5rem;
-  font-family: var(--display);
-  font-size: 1.25rem;
-  line-height: 1.25;
-}
-
-/* 公告清單：每則是引導線上的一個小站 */
-.announcement-list li {
-  position: relative;
-  display: grid;
-  grid-template-columns: 7.5rem minmax(0, 1fr);
-  gap: 1rem;
-  align-items: baseline;
-  margin-inline: -0.75rem;
-  padding: 1rem 0.75rem;
-  border-top: 1px solid var(--line);
-  background: linear-gradient(var(--accent), var(--accent)) left / 0 100% no-repeat;
-}
-
-.announcement-list.has-actions li {
-  grid-template-columns: 7.5rem minmax(0, 1fr) auto;
-}
-
 .edited {
   display: block;
   color: var(--text-soft);
@@ -1558,41 +1473,8 @@ h2 {
   white-space: nowrap;
 }
 
-.announcement-list li:hover,
-.announcement-list li:focus-within {
-  background-size: 100% 100%;
-  color: var(--on-accent);
-}
-
 .announcement-list li:is(:hover, :focus-within) .edited {
   color: inherit;
-}
-
-.announcement-list li::before {
-  position: absolute;
-  top: 1.75rem;
-  /* 清單項目的左緣貼著年份線條，往左退回引導線的中央 */
-  left: calc(-1 * (var(--year-line) + var(--rail-gap) + var(--rail-width) / 2 + 0.375rem));
-  width: 0.75rem;
-  height: 0.75rem;
-  border-radius: 50%;
-  background: var(--primary);
-  box-shadow: 0 0 0 0.2rem var(--background);
-  content: '';
-}
-
-.date__day {
-  font-family: var(--display);
-  font-size: 1.5rem;
-  line-height: 1.25;
-  white-space: nowrap;
-}
-
-.announcement-list a {
-  color: inherit;
-  font-size: 1.25rem;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
 }
 
 /* 整列或整張卡片都可點擊 */
@@ -1611,19 +1493,11 @@ h2 {
 }
 
 @media (max-width: 40rem) {
-  .announcement-list li,
-  .announcement-list.has-actions li {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.25rem;
-  }
+  
 
   .row-actions {
     justify-content: flex-end;
     margin-top: 0.375rem;
-  }
-
-  .date__day {
-    font-size: 1.25rem;
   }
 }
 
@@ -1634,11 +1508,6 @@ h2 {
 
 .article h1 {
   font-size: clamp(2rem, 1.5rem + 2vw, 3rem);
-}
-
-.article__date {
-  margin: 0.5rem 0 0;
-  color: var(--text-soft);
 }
 
 .article > .edited {
@@ -1754,53 +1623,6 @@ h2 {
   border-left: 0.3rem solid var(--accent-deep);
 }
 
-/* 公告資訊 */
-.announcement__label {
-  margin: 0 0 0.25rem;
-  color: var(--text-soft);
-  font-size: 0.9375rem;
-}
-
-.announcement-info {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin: 1.5rem 0 0;
-  border-top: 1px solid var(--line);
-  border-left: 1px solid var(--line);
-  background: var(--surface);
-}
-
-.announcement-info > div {
-  display: grid;
-  grid-template-columns: 5.5rem minmax(0, 1fr);
-  border-right: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-}
-
-.announcement-info dt {
-  padding: 0.5rem 0.75rem;
-  background: var(--background);
-  color: var(--text-soft);
-  font-size: 0.9375rem;
-}
-
-.announcement-info dd {
-  margin: 0;
-  padding: 0.5rem 0.75rem;
-  overflow-wrap: anywhere;
-}
-
-@media (max-width: 40rem) {
-  .announcement-info {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.announcement__body-title {
-  margin: 2rem 0 0.75rem;
-  font-size: 1.25rem;
-}
-
 /* 活動剪影 */
 .album-head {
   display: flex;
@@ -1810,73 +1632,8 @@ h2 {
   justify-content: space-between;
 }
 
-/* 標題右邊的 RSS 圖示；四周留白，觸控時比較好按 */
-.rss-link {
-  display: grid;
-  align-self: center;
-  padding: 0.375rem;
-}
-
-.album-section + .album-section {
-  margin-top: 3.5rem;
-}
-
-/* 照片載入前先佔位，頁面才不會一直跳動 */
-.album-section__photos:empty {
-  min-height: 12rem;
-}
-
 .album-section .album-head {
   margin-bottom: 1.25rem;
-}
-
-.album-section h2 {
-  font-size: clamp(1.5rem, 1.25rem + 1vw, 2rem);
-}
-
-.album-section h2 a {
-  color: inherit;
-}
-
-.album-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
-  gap: 2rem 1.25rem;
-}
-
-.album-grid li {
-  position: relative;
-}
-
-.album-card__cover {
-  display: grid;
-  aspect-ratio: 3 / 2;
-  margin-bottom: 0.75rem;
-  overflow: hidden;
-  place-items: center;
-  border-radius: 0.75rem;
-  background: var(--line);
-  color: var(--text-soft);
-}
-
-.album-card__cover img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.album-grid h3 {
-  font-size: 1.25rem;
-}
-
-.album-grid h3 a {
-  color: inherit;
-}
-
-.album-card__meta {
-  margin: 0.125rem 0 0;
-  color: var(--text-soft);
-  font-size: 0.9375rem;
 }
 
 .term {
@@ -1949,13 +1706,6 @@ h2 {
     justify-content: flex-end;
     margin-top: 0.25rem;
   }
-}
-
-/* 相簿標題旁的管理按鈕：第一排管理相簿，第二排進入或結束編輯模式 */
-.album-head__actions {
-  display: grid;
-  justify-items: end;
-  gap: 0.5rem;
 }
 
 /* 相簿照片上方：顯示方式（所有訪客），選取與新增照片（管理者） */
@@ -2129,34 +1879,6 @@ h2 {
   .photo-grid--list .photo-actions {
     grid-column: 1 / -1;
   }
-}
-
-/* 留言（Artalk 擴充功能）：每頁內容下方的留言區與最新留言頁 */
-.comments {
-  padding-top: 0;
-}
-
-.comments__title {
-  margin-bottom: 1rem;
-  padding-top: 2rem;
-  border-top: 1px solid var(--line);
-}
-
-.latest-comments__text {
-  margin: 0 0 0.25rem;
-  overflow-wrap: anywhere;
-}
-
-/* 用分享上傳連結上傳的頁面：相簿裡的照片 */
-.upload-by-link__photos {
-  margin-top: 2.5rem;
-}
-
-/* 分享上傳連結：修改到期時間與張數 */
-.upload-link-expiry {
-  display: grid;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
 }
 
 /* 燈箱 */
@@ -2427,7 +2149,6 @@ a.button {
   stroke: none;
 }
 
-
 /* 動態全部放在這裡，要求減少動態的使用者不會看到 */
 @media (prefers-reduced-motion: no-preference) {
   /* 進站時，點陣從引導線起點擴散一次 */
@@ -2446,7 +2167,7 @@ a.button {
       background: var(--primary);
       transform: scale(1.35);
     }
-  }
+}
 
   /* 引導線跟著捲動填滿 */
   @supports (animation-timeline: scroll()) {
@@ -2459,13 +2180,11 @@ a.button {
       to {
         clip-path: inset(0);
       }
-    }
-  }
+}
+}
 
   /* 回應操作的動態 */
-  .announcement-list li {
-    transition: background-size 0.25s ease-out;
-  }
+  
 
   .photo-grid__open {
     transition: transform 0.15s ease-out, box-shadow 0.15s ease-out;
@@ -2501,7 +2220,7 @@ a.button {
       opacity: 0;
       transform: translateY(0.75rem);
     }
-  }
+}
 
   .loading {
     animation: pulse 1.2s ease-in-out infinite alternate;
@@ -2511,7 +2230,7 @@ a.button {
     to {
       opacity: 0.45;
     }
-  }
+}
 
   /* 換頁：頁首、頁尾與引導線不動，只有內容換場 */
   html.is-routing main {
@@ -2536,14 +2255,14 @@ a.button {
     to {
       opacity: 0;
     }
-  }
+}
 
   @keyframes page-in {
     from {
       opacity: 0;
       transform: translateX(1.5rem);
     }
-  }
+}
 
   /* 照片放大與縮回 */
   ::view-transition-group(photo-zoom) {

@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue';
-import { fetchAnnouncements } from '../../lib/api.js';
+import { fetchAnnouncements } from './api.js';
 import ListStatus from '../../components/ListStatus.vue';
 import { usePagedList } from '../../composables/usePagedList.js';
 import { extensionSettings } from '../../lib/siteConfig.js';

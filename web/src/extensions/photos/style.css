@@ -1,0 +1,89 @@
+/* 擴充功能自己的樣式，由 ./index.js 載入；網站共用的樣式（.page、.document-list 等）在 web/src/style.css */
+
+.album-head__description {
+  margin: 0.5rem 0 0;
+  max-width: 65ch;
+  white-space: pre-line;
+}
+
+.article__date {
+  margin: 0.5rem 0 0;
+  color: var(--text-soft);
+}
+
+.album-section + .album-section {
+  margin-top: 3.5rem;
+}
+
+/* 照片載入前先佔位，頁面才不會一直跳動 */
+.album-section__photos:empty {
+  min-height: 12rem;
+}
+
+.album-section h2 {
+  font-size: clamp(1.5rem, 1.25rem + 1vw, 2rem);
+}
+
+.album-section h2 a {
+  color: inherit;
+}
+
+.album-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+  gap: 2rem 1.25rem;
+}
+
+.album-grid li {
+  position: relative;
+}
+
+.album-card__cover {
+  display: grid;
+  aspect-ratio: 3 / 2;
+  margin-bottom: 0.75rem;
+  overflow: hidden;
+  place-items: center;
+  border-radius: 0.75rem;
+  background: var(--line);
+  color: var(--text-soft);
+}
+
+.album-card__cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.album-grid h3 {
+  font-size: 1.25rem;
+}
+
+.album-grid h3 a {
+  color: inherit;
+}
+
+.album-card__meta {
+  margin: 0.125rem 0 0;
+  color: var(--text-soft);
+  font-size: 0.9375rem;
+}
+
+/* 相簿標題旁的管理按鈕：第一排管理相簿，第二排進入或結束編輯模式 */
+.album-head__actions {
+  display: grid;
+  justify-items: end;
+  gap: 0.5rem;
+}
+
+/* 用分享上傳連結上傳的頁面：相簿裡的照片 */
+.upload-by-link__photos {
+  margin-top: 2.5rem;
+}
+
+/* 分享上傳連結：修改到期時間與張數 */
+.upload-link-expiry {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}

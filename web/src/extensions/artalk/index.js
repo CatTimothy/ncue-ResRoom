@@ -2,6 +2,7 @@
 import CommentSection from './CommentSection.vue';
 import LatestComments from './LatestComments.vue';
 import meta, { LATEST_TITLE } from './meta.js';
+import './style.css'; // 這個擴充功能自己的樣式
 
 export default {
   ...meta,

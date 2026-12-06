@@ -2,7 +2,7 @@
 // 文字編輯器的「文件 → 選擇已有的」與「嵌入 → 文件」：從已上傳的文件選一份，PDF、Word 可以先預覽
 import { ref, useTemplateRef } from 'vue';
 import EditorDialog from '../../components/EditorDialog.vue';
-import { fetchDocuments } from '../../lib/api.js';
+import { fetchDocuments } from './api.js';
 import { documentNode } from './DocumentPreview.js';
 import { isPreviewable, previewUrl } from './preview.js';
 

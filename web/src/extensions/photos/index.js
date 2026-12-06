@@ -4,6 +4,7 @@ import Albums from './Albums.vue';
 import HomeSection from './HomeSection.vue';
 import meta from './meta.js';
 import UploadByLink from './UploadByLink.vue';
+import './style.css'; // 這個擴充功能自己的樣式
 
 export default {
   ...meta,

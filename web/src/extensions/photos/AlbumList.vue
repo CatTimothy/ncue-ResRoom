@@ -1,6 +1,7 @@
 <script setup>
 import { useTemplateRef } from 'vue';
-import { can, deleteAlbum } from '../../lib/api.js';
+import { can } from '../../lib/api.js';
+import { deleteAlbum } from './api.js';
 import { albumDeleteQuestion, parseAlbum, rocDateText } from '../../shared/format.js';
 import { confirmDelete } from '../../lib/page.js';
 import AlbumEditor from './AlbumEditor.vue';

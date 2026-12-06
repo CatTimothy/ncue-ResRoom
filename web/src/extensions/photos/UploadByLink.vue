@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { fetchUploadLinkInfo, uploadPhotoWithLink } from '../../lib/api.js';
+import { fetchUploadLinkInfo, uploadPhotoWithLink } from './api.js';
 import { extensionSettings } from '../../lib/siteConfig.js';
 import { fileBaseName, parseAlbum, rocDateText, rocDateTimeText } from '../../shared/format.js';
 import PhotoGallery from '../../components/PhotoGallery.vue';

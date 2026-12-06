@@ -1,0 +1,17 @@
+/* 擴充功能自己的樣式，由 ./index.js 載入；網站共用的樣式（.page、.document-list 等）在 web/src/style.css */
+
+/* 留言（Artalk 擴充功能）：每頁內容下方的留言區與最新留言頁 */
+.comments {
+  padding-top: 0;
+}
+
+.comments__title {
+  margin-bottom: 1rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--line);
+}
+
+.latest-comments__text {
+  margin: 0 0 0.25rem;
+  overflow-wrap: anywhere;
+}

@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { extensionSettings } from '../../lib/siteConfig.js';
-import { fetchAlbums } from '../../lib/api.js';
+import { fetchAlbums } from './api.js';
 import ListStatus from '../../components/ListStatus.vue';
 import { usePagedList } from '../../composables/usePagedList.js';
 import AlbumList from './AlbumList.vue';

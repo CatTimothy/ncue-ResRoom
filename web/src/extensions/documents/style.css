@@ -1,0 +1,45 @@
+/* 擴充功能自己的樣式，由 ./index.js 載入；網站共用的樣式（.page、.document-list 等）在 web/src/style.css */
+
+/* 文件下載 */
+.document-group + .document-group {
+  margin-top: 2.5rem;
+}
+
+.document-group h2 {
+  margin-bottom: 0.75rem;
+}
+
+.document-group__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.document-group__head h2 {
+  margin-bottom: 0;
+}
+
+/* 多選時固定在畫面上方，捲到下面的分類也按得到 */
+.selection-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--surface);
+}
+
+.embed-dialog__preview--pdf {
+  aspect-ratio: auto;
+  height: min(50vh, 28rem);
+}

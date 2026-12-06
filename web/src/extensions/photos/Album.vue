@@ -1,7 +1,8 @@
 <script setup>
 import { useTemplateRef } from 'vue';
 import { useRouter } from 'vue-router';
-import { can, deleteAlbum, fetchAlbum } from '../../lib/api.js';
+import { can } from '../../lib/api.js';
+import { deleteAlbum, fetchAlbum } from './api.js';
 import AlbumEditor from './AlbumEditor.vue';
 import AlbumHeader from './AlbumHeader.vue';
 import AlbumPhotos from './AlbumPhotos.vue';

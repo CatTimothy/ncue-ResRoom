@@ -1,5 +1,5 @@
 <script setup>
-import { fetchPhotos } from '../../lib/api.js';
+import { fetchPhotos } from './api.js';
 import { albumPhotosKey } from '../../lib/cache.js';
 import { usePagedList } from '../../composables/usePagedList.js';
 import ListStatus from '../../components/ListStatus.vue';
