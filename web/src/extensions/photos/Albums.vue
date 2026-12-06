@@ -28,7 +28,7 @@ const list = usePagedList(
       <div v-if="can('MANAGE_ALBUMS')" class="admin-bar">
         <button type="button" class="button button--small" @click="editor.open()">新增相簿</button>
       </div>
-      <AlbumSection v-for="album in list.items.value" :key="album.id" :album="album" />
+      <AlbumSection v-for="album in list.items.value" :key="album.id" :album="album" @edit="editor.open($event)" />
       <ListStatus
         :list="list"
         :empty-text="search ? `找不到符合「${search}」的相簿。可以換個關鍵字或日期。` : '目前沒有相簿。'"

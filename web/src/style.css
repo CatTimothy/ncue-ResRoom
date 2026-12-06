@@ -1951,6 +1951,13 @@ h2 {
   }
 }
 
+/* 相簿標題旁的管理按鈕：第一排管理相簿，第二排進入或結束編輯模式 */
+.album-head__actions {
+  display: grid;
+  justify-items: end;
+  gap: 0.5rem;
+}
+
 /* 相簿照片上方：顯示方式（所有訪客），選取與新增照片（管理者） */
 .photo-toolbar {
   display: flex;

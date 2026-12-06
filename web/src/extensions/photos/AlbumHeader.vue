@@ -10,7 +10,7 @@ const props = defineProps({
   headingId: { type: String, default: null },
   /** 標題是否連到單本相簿頁 */
   linked: Boolean,
-  /** 單本相簿頁的編輯模式（?edit=1）：顯示管理相簿的按鈕；不在編輯模式時只有「編輯相簿」，帶到這本相簿的編輯模式 */
+  /** 單本相簿頁的編輯模式（?edit=1）：照片的排序、選取、編輯與刪除。不在編輯模式時顯示「編輯相簿」，帶到這本相簿的編輯模式 */
   editing: Boolean,
 });
 defineEmits(['edit', 'remove', 'share', 'done']);
@@ -33,21 +33,24 @@ const title = computed(() => parseAlbum(props.album.name));
       <small v-if="wasEdited(album)" class="edited edited--short">(編輯於 {{ rocShortDate(album.modifiedAt) }})</small>
       <p v-if="album.description" class="album-head__description">{{ album.description }}</p>
     </div>
-    <div v-if="can('MANAGE_ALBUMS')" class="row-actions">
-      <template v-if="editing">
-        <button type="button" class="button button--small button--quiet" :aria-label="`修改相簿資訊：${album.name}`" @click="$emit('edit')">相簿資訊</button>
+    <div v-if="can('MANAGE_ALBUMS')" class="album-head__actions">
+      <div class="row-actions">
         <button type="button" class="button button--small button--quiet" :aria-label="`分享上傳連結：${album.name}`" @click="$emit('share')">分享上傳連結</button>
+        <button type="button" class="button button--small button--quiet" :aria-label="`修改相簿資訊：${album.name}`" @click="$emit('edit')">相簿資訊</button>
         <button type="button" class="button button--small button--quiet" :aria-label="`刪除相簿：${album.name}`" @click="$emit('remove')">刪除相簿</button>
-        <button type="button" class="button button--small" @click="$emit('done')">完成編輯</button>
-      </template>
-      <RouterLink
-        v-else
-        class="button button--small button--quiet"
-        :to="{ path: `/photos/${album.id}`, query: { edit: '1' } }"
-        :aria-label="`編輯相簿：${album.name}`"
-      >
-        編輯相簿
-      </RouterLink>
+      </div>
+      <!-- 編輯模式：照片的排序、選取、編輯與刪除 -->
+      <div class="row-actions">
+        <button v-if="editing" type="button" class="button button--small" @click="$emit('done')">完成編輯</button>
+        <RouterLink
+          v-else
+          class="button button--small"
+          :to="{ path: `/photos/${album.id}`, query: { edit: '1' } }"
+          :aria-label="`編輯相簿：${album.name}`"
+        >
+          編輯相簿
+        </RouterLink>
+      </div>
     </div>
   </header>
 </template>
