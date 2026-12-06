@@ -50,6 +50,8 @@ export const uploadLinksTypeDefs = /* GraphQL */ `
     expiresAt: String!
     "還可以上傳幾張"
     remaining: Int!
+    "這本相簿的所有照片，依相簿的順序；拿到連結的人可以看到，相簿隱藏時也一樣"
+    photos: [Photo!]!
   }
 
   extend type Query {
@@ -80,7 +82,7 @@ export function createUploadLinksResolvers({ db, storage }) {
       },
 
       albumUploadLink: (_, { token }) => db.prepare(`
-        SELECT a.name AS album_name, a.event_date, l.expires_at, l.max_uploads - l.upload_count AS remaining
+        SELECT l.album_id, a.name AS album_name, a.event_date, l.expires_at, l.max_uploads - l.upload_count AS remaining
         FROM album_upload_links l JOIN albums a ON a.id = l.album_id
         WHERE l.token_hash = $1 AND l.expires_at > now() AND l.upload_count < l.max_uploads
       `).get(hashToken(token)),
@@ -153,6 +155,10 @@ export function createUploadLinksResolvers({ db, storage }) {
           throw error;
         }
       },
+    },
+
+    AlbumUploadLinkInfo: {
+      photos: (info) => db.prepare('SELECT * FROM photos WHERE album_id = $1 ORDER BY position DESC, id DESC').all(info.albumId),
     },
   };
 }

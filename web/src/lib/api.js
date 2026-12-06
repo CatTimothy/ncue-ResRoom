@@ -301,7 +301,7 @@ export const uploadLinkUrl = (token) => `${window.location.origin}/photos/upload
 
 /** 上傳頁的資訊；連結無效時是 null */
 export const fetchUploadLinkInfo = (token) => query(
-  'query ($token: String!) { albumUploadLink(token: $token) { albumName eventDate expiresAt remaining } }',
+  'query ($token: String!) { albumUploadLink(token: $token) { albumName eventDate expiresAt remaining photos { id url originalUrl alt } } }',
   { token },
 );
 

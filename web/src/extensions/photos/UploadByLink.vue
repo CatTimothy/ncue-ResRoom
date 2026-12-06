@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { fetchUploadLinkInfo, uploadPhotoWithLink } from '../../lib/api.js';
 import { extensionSettings } from '../../lib/siteConfig.js';
 import { fileBaseName, parseAlbum, rocDateText, rocDateTimeText } from '../../shared/format.js';
+import PhotoGallery from '../../components/PhotoGallery.vue';
 
 /** 擴充功能的設定（meta.js 的 settings） */
 const settings = computed(() => extensionSettings('PHOTOS'));
@@ -91,5 +92,12 @@ async function upload() {
     <ul v-if="failed.length" role="alert" class="notice notice--error">
       <li v-for="item in failed" :key="item.name">{{ item.name }}：{{ item.message }}</li>
     </ul>
+
+    <!-- 相簿裡已經有的照片（包含剛上傳的），上傳完會重新載入 -->
+    <section v-if="status === 'ready'" class="upload-by-link__photos" aria-labelledby="uploaded-photos-title">
+      <h2 id="uploaded-photos-title">相簿裡的照片（{{ info.photos.length }} 張）</h2>
+      <PhotoGallery v-if="info.photos.length" :photos="info.photos" />
+      <p v-else>相簿裡還沒有照片。</p>
+    </section>
   </div>
 </template>

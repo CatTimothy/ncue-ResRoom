@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PNG, app, gql, loginWith, newAlbum, upload, uploadJson } from '../../../test/helpers.js';
+import { PNG, UPLOAD_PHOTO, app, gql, loginWith, newAlbum, upload, uploadJson } from '../../../test/helpers.js';
 
 const CREATE = `mutation ($albumId: ID!, $days: Int, $max: Int) {
   createAlbumUploadLink(albumId: $albumId, days: $days, maxUploads: $max) { token link { id albumId createdBy uploadCount maxUploads expiresAt } }
 }`;
-const INFO = 'query ($t: String!) { albumUploadLink(token: $t) { albumName remaining } }';
+const INFO = 'query ($t: String!) { albumUploadLink(token: $t) { albumName remaining photos { alt } } }';
 const UPLOAD = 'mutation ($token: String!, $file: File!, $alt: String!) { uploadPhotoWithLink(token: $token, file: $file, alt: $alt) { id albumId url } }';
 const LINKS = 'query ($id: ID!) { albumUploadLinks(albumId: $id) { id uploadCount token } }';
 
@@ -32,12 +32,15 @@ test('album managers can share an upload link that lets anyone add photos until 
   assert.deepEqual([link.uploadCount, link.maxUploads], [0, 2]);
 
   // 沒有登入也看得到上傳頁的資訊並上傳
-  assert.deepEqual((await gql(INFO, { t: token }, {})).data.albumUploadLink, { albumName: '訪客上傳', remaining: 2 });
+  assert.deepEqual((await gql(INFO, { t: token }, {})).data.albumUploadLink, { albumName: '訪客上傳', remaining: 2, photos: [] });
   assert.equal((await gql(INFO, { t: 'wrong' }, {})).data.albumUploadLink, null);
   const first = await (await uploadWith(token)).json();
   assert.equal(first.errors, undefined);
   assert.equal(first.data.uploadPhotoWithLink.albumId, album.id);
   assert.equal((await fetch(app.base + first.data.uploadPhotoWithLink.url)).status, 200);
+  // 上傳頁列出相簿的所有照片，包含原本就有的
+  await uploadJson(UPLOAD_PHOTO, { alt: '原有的照片', albumId: album.id }, PNG, 'own.png');
+  assert.deepEqual((await gql(INFO, { t: token }, {})).data.albumUploadLink.photos.map((photo) => photo.alt), ['原有的照片', '訪客照片']);
 
   // 沒有標頭、標頭錯誤或和參數不同的權杖都不行
   assert.equal((await upload(UPLOAD, { token, alt: 'x' }, PNG, 'a.png', {})).status, 401);
@@ -54,7 +57,7 @@ test('album managers can share an upload link that lets anyone add photos until 
   assert.equal((await gql(INFO, { t: token }, {})).data.albumUploadLink.remaining, 1);
 
   assert.equal((await (await uploadWith(token)).json()).errors, undefined);
-  assert.equal(await photoCount(album.id), 2);
+  assert.equal(await photoCount(album.id), 3); // 兩張用連結上傳，一張是原有的
   // 用完之後失效
   assert.equal((await gql(INFO, { t: token }, {})).data.albumUploadLink, null);
   assert.equal((await uploadWith(token)).status, 403);

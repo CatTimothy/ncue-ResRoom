@@ -2147,6 +2147,11 @@ h2 {
   overflow-wrap: anywhere;
 }
 
+/* 用分享上傳連結上傳的頁面：相簿裡的照片 */
+.upload-by-link__photos {
+  margin-top: 2.5rem;
+}
+
 /* 分享上傳連結：修改到期時間與張數 */
 .upload-link-expiry {
   display: grid;
