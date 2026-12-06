@@ -7,7 +7,7 @@ const CREATE = `mutation ($albumId: ID!, $days: Int, $max: Int) {
 }`;
 const INFO = 'query ($t: String!) { albumUploadLink(token: $t) { albumName remaining } }';
 const UPLOAD = 'mutation ($token: String!, $file: File!, $alt: String!) { uploadPhotoWithLink(token: $token, file: $file, alt: $alt) { id albumId url } }';
-const LINKS = 'query ($id: ID!) { albumUploadLinks(albumId: $id) { id uploadCount } }';
+const LINKS = 'query ($id: ID!) { albumUploadLinks(albumId: $id) { id uploadCount token } }';
 
 const uploadWith = (token, alt = '訪客照片', header = token) => upload(UPLOAD, { token, alt }, PNG, 'guest.png', { 'X-Upload-Token': header });
 const photoCount = async (albumId) => (await gql('query ($id: ID!) { album(id: $id) { photoCount } }', { id: albumId })).data.album.photoCount;
@@ -58,7 +58,7 @@ test('album managers can share an upload link that lets anyone add photos until 
   // 用完之後失效
   assert.equal((await gql(INFO, { t: token }, {})).data.albumUploadLink, null);
   assert.equal((await uploadWith(token)).status, 403);
-  assert.deepEqual((await gql(LINKS, { id: album.id })).data.albumUploadLinks, [{ id: link.id, uploadCount: 2 }]);
+  assert.deepEqual((await gql(LINKS, { id: album.id })).data.albumUploadLinks, [{ id: link.id, uploadCount: 2, token }]);
 
   await gql('mutation ($id: ID!) { deleteAlbum(id: $id) }', { id: album.id });
 });
@@ -80,4 +80,44 @@ test('upload links stop working when they expire or are deleted', async () => {
   const remaining = await create();
   await gql('mutation ($id: ID!) { deleteAlbum(id: $id) }', { id: album.id });
   assert.equal((await gql(INFO, { t: remaining.token }, {})).data.albumUploadLink, null);
+});
+
+test('the expiry and the number of uploads of a link can be changed, which can also bring a used-up link back', async () => {
+  const album = await newAlbum('修改上傳連結');
+  const { link, token } = (await gql(CREATE, { albumId: album.id, max: 1 })).data.createAlbumUploadLink;
+  const UPDATE = 'mutation ($id: ID!, $at: String, $max: Int) { updateAlbumUploadLink(id: $id, expiresAt: $at, maxUploads: $max) { id expiresAt maxUploads } }';
+  const update = (variables, headers) => gql(UPDATE, { id: link.id, ...variables }, headers);
+  const inDays = (days) => new Date(Date.now() + days * 86400000).toISOString();
+
+  // 管理相簿的人之後還能拿到權杖（複製連結）；沒有權限時查不到
+  assert.equal((await gql(LINKS, { id: album.id })).data.albumUploadLinks.find((item) => item.id === link.id).token, token);
+  assert.ok((await gql(LINKS, { id: album.id }, {})).errors);
+
+  // 用完的連結增加張數後可以再上傳；沒有提供的項目維持原狀
+  assert.equal((await uploadWith(token)).status, 200);
+  assert.equal((await uploadWith(token)).status, 403);
+  const more = (await update({ max: 3 })).data.updateAlbumUploadLink;
+  assert.deepEqual([more.maxUploads, more.expiresAt], [3, link.expiresAt]);
+  assert.equal((await gql(INFO, { t: token }, {})).data.albumUploadLink.remaining, 2);
+  assert.equal((await update({ max: 0 })).errors[0].message, '「最多上傳張數」不可小於 1 張');
+  assert.equal((await update({ max: 10001 })).errors[0].message, '「最多上傳張數」不可大於 1000 張');
+
+  // 過期的連結延後後可以再上傳
+  await app.db.prepare("UPDATE album_upload_links SET expires_at = now() - interval '1 second' WHERE id = $1").run(link.id);
+  assert.equal((await uploadWith(token)).status, 403);
+  const later = inDays(30);
+  assert.equal((await update({ at: later })).data.updateAlbumUploadLink.expiresAt, later);
+  assert.equal((await uploadWith(token)).status, 200);
+  // 張數不可少於已上傳的
+  assert.equal((await update({ max: 1 })).errors[0].message, '「最多上傳張數」不可少於已上傳的 2 張');
+
+  // 到期時間要在現在之後、有效天數上限（預設 365 天）以內，格式要正確
+  assert.equal((await update({ at: inDays(-1) })).errors[0].message, '到期時間要在現在之後');
+  assert.equal((await update({ at: inDays(366) })).errors[0].message, '到期時間最多是 365 天後');
+  assert.equal((await update({ at: '明天' })).errors[0].message, '到期時間的格式不正確');
+  assert.equal((await gql(UPDATE, { id: '999999', at: inDays(1) })).errors[0].message, '找不到這個上傳連結');
+  // 沒有權限時不能修改
+  assert.ok((await update({ at: inDays(1) }, {})).errors);
+
+  await gql('mutation ($id: ID!) { deleteAlbum(id: $id) }', { id: album.id });
 });

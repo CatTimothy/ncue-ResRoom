@@ -33,6 +33,8 @@ export const uploadLinksTypeDefs = /* GraphQL */ `
     expiresAt: String!
     maxUploads: Int!
     uploadCount: Int!
+    "連結的權杖，網址是 /photos/upload/<token>；只有管理相簿的人查得到。舊版建立的連結沒有記錄，是 null"
+    token: String
   }
 
   type CreatedAlbumUploadLink {
@@ -60,6 +62,8 @@ export const uploadLinksTypeDefs = /* GraphQL */ `
   extend type Mutation {
     "需要 MANAGE_ALBUMS。days 是有效天數，maxUploads 是最多可以上傳幾張；上限與沒有提供時的預設值在網站設定（limits）"
     createAlbumUploadLink(albumId: ID!, days: Int, maxUploads: Int): CreatedAlbumUploadLink!
+    "需要 MANAGE_ALBUMS；修改到期時間（ISO 8601，要在現在之後、有效天數上限以內）或最多上傳張數（不少於已上傳的張數），沒有提供的維持原狀。過期或用完的連結修改後可以再使用"
+    updateAlbumUploadLink(id: ID!, expiresAt: String, maxUploads: Int): AlbumUploadLink!
     "需要 MANAGE_ALBUMS；刪除後連結立刻失效，已上傳的照片保留"
     deleteAlbumUploadLink(id: ID!): Boolean!
     "不需要登入，用上傳連結的權杖上傳一張照片；請求要帶 X-Upload-Token 標頭"
@@ -93,11 +97,35 @@ export function createUploadLinksResolvers({ db, storage }) {
           if (problem) fail(problem);
           const token = randomBytes(24).toString('base64url');
           const link = await db.prepare(`
-            INSERT INTO album_upload_links (token_hash, album_id, created_by, expires_at, max_uploads)
-            VALUES ($1, $2, $3, now() + $4::int * interval '1 day', $5)
+            INSERT INTO album_upload_links (token_hash, token, album_id, created_by, expires_at, max_uploads)
+            VALUES ($1, $6, $2, $3, now() + $4::int * interval '1 day', $5)
             RETURNING *
-          `).get(hashToken(token), albumId, context.user.username, days, maxUploads);
+          `).get(hashToken(token), albumId, context.user.username, days, maxUploads, token);
           return { link, token };
+        },
+
+        async updateAlbumUploadLink(_, { id, expiresAt = null, maxUploads = null }) {
+          const current = await db.prepare('SELECT * FROM album_upload_links WHERE id = $1').get(id) ?? fail('找不到這個上傳連結');
+          const limits = await extensionSettingsOf(db, 'PHOTOS');
+          let expiry = current.expiresAt;
+          if (expiresAt !== null) {
+            const time = new Date(expiresAt).getTime();
+            if (Number.isNaN(time)) fail('到期時間的格式不正確');
+            if (time <= Date.now()) fail('到期時間要在現在之後');
+            if (time > Date.now() + limits.linkMaxDays * 86400000) fail(`到期時間最多是 ${limits.linkMaxDays} 天後`);
+            expiry = new Date(time).toISOString();
+          }
+          if (maxUploads !== null) {
+            const problem = rangeError('最多上傳張數', maxUploads, 1, limits.linkMaxUploads, '張');
+            if (problem) fail(problem);
+            if (maxUploads < current.uploadCount) fail(`「最多上傳張數」不可少於已上傳的 ${current.uploadCount} 張`);
+          }
+          // 張數也在 SQL 檢查，避免同時有人上傳時變得比已上傳的少
+          const link = await db.prepare(`
+            UPDATE album_upload_links SET expires_at = $2, max_uploads = COALESCE($3, max_uploads)
+            WHERE id = $1 AND ($3::int IS NULL OR $3 >= upload_count) RETURNING *
+          `).get(id, expiry, maxUploads);
+          return link ?? fail('已上傳的張數剛好改變了，請重新開啟後再試一次');
         },
 
         async deleteAlbumUploadLink(_, { id }) {

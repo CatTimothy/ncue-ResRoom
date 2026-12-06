@@ -274,7 +274,7 @@ export const updatePhotoAlts = (items) => mutate(
 export const photoZipUrl = (ids) => `/files/photos.zip?ids=${ids.join(',')}`;
 
 // 分享上傳連結：讓沒有帳號的人上傳照片到相簿（src/extensions/photos/upload-links.js）
-const UPLOAD_LINK_FIELDS = 'id albumId createdBy createdAt expiresAt maxUploads uploadCount';
+const UPLOAD_LINK_FIELDS = 'id albumId createdBy createdAt expiresAt maxUploads uploadCount token';
 
 export const fetchUploadLinks = (albumId) => query(
   `query ($albumId: ID!) { albumUploadLinks(albumId: $albumId) { ${UPLOAD_LINK_FIELDS} } }`,
@@ -289,6 +289,12 @@ export const createUploadLink = ({ albumId, days, maxUploads }) => query(
   { albumId, days, maxUploads },
 );
 
+export const updateUploadLink = ({ id, expiresAt, maxUploads }) => query(
+  `mutation ($id: ID!, $expiresAt: String, $maxUploads: Int) {
+    updateAlbumUploadLink(id: $id, expiresAt: $expiresAt, maxUploads: $maxUploads) { ${UPLOAD_LINK_FIELDS} }
+  }`,
+  { id, expiresAt, maxUploads },
+);
 export const deleteUploadLink = (id) => query('mutation ($id: ID!) { deleteAlbumUploadLink(id: $id) }', { id });
 
 export const uploadLinkUrl = (token) => `${window.location.origin}/photos/upload/${token}`;

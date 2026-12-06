@@ -2147,6 +2147,13 @@ h2 {
   overflow-wrap: anywhere;
 }
 
+/* 分享上傳連結：修改到期時間與張數 */
+.upload-link-expiry {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
 /* 燈箱 */
 .lightbox {
   width: 100vw;

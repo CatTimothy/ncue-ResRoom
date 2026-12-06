@@ -229,6 +229,8 @@ CREATE TABLE IF NOT EXISTS album_upload_links (
   CONSTRAINT album_upload_links_upload_count_check CHECK (upload_count BETWEEN 0 AND max_uploads)
 );
 CREATE INDEX IF NOT EXISTS album_upload_links_album_id_idx ON album_upload_links (album_id);
+-- 權杖本身，讓管理相簿的人之後還能複製連結；查詢仍用 token_hash。舊版建立的連結沒有記錄（NULL），無法再複製
+ALTER TABLE album_upload_links ADD COLUMN IF NOT EXISTS token TEXT;
 
 -- 升級舊版 albums：發布時間改成活動日期，舊資料沿用發布當天（台灣時區）
 DO $$
