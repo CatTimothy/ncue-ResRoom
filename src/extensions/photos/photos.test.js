@@ -1,7 +1,7 @@
 // 相簿照片的順序、批次處理與打包下載
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { app, auth, gql, newAlbum, PNG, unzip, uploadJson, UPLOAD_PHOTO } from './helpers.js';
+import { app, auth, gql, newAlbum, PNG, unzip, uploadJson, UPLOAD_PHOTO } from '../../../test/helpers.js';
 
 const PHOTOS = 'query ($albumId: ID!) { photos(albumId: $albumId) { id alt albumId filename } }';
 const MOVE = 'mutation ($id: ID!, $afterId: ID) { movePhoto(id: $id, afterId: $afterId) }';

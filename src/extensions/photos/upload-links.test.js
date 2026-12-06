@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PNG, app, gql, loginWith, newAlbum, upload, uploadJson } from './helpers.js';
+import { PNG, app, gql, loginWith, newAlbum, upload, uploadJson } from '../../../test/helpers.js';
 
 const CREATE = `mutation ($albumId: ID!, $days: Int, $max: Int) {
   createAlbumUploadLink(albumId: $albumId, days: $days, maxUploads: $max) { token link { id albumId createdBy uploadCount maxUploads expiresAt } }

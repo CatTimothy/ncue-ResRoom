@@ -272,7 +272,9 @@ meta 的欄位（`description`、`image`、`type`、`published`、`modified`、`
 
 ## 測試
 
-- 伺服器：`test/api.test.js` 用 `start()` 建立獨立的資料庫，可以呼叫 GraphQL 並檢查 `noscript.get(網址)` 的頁面。
-- 網站：`web/src/*.test.js` 用 `node --test` 執行，只能測試不依賴瀏覽器的程式。
+擴充功能的測試放在擴充功能自己的資料夾：
+
+- 伺服器：`src/extensions/<名稱>/*.test.js`，在根目錄執行 `npm test`。從 `../../../test/helpers.js` 匯入工具：每個測試檔是獨立的程序，匯入時會建立自己的資料庫與網站，可以用 `gql()`、`uploadJson()` 呼叫 GraphQL；`start()` 可以另外建立一個網站，並檢查 `noscript.get(網址)` 的頁面。
+- 網站：`web/src/extensions/<名稱>/*.test.js`，在 `web/` 執行 `npm test`，只能測試不依賴瀏覽器的程式。
 
 目前的測試假設只有三個系統擴充功能（權限清單、擴充功能清單）；新增擴充功能後，記得一起更新這些測試。

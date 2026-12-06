@@ -1,16 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { test } from 'node:test';
 import pg from 'pg';
 import { openDb } from '../src/db/index.js';
 import { createStorage } from '../src/lib/storage.js';
 import { DEFAULT_NAVIGATION } from '../web/src/shared/navigation.js';
 import {
-  USER, PNG, createDatabase, dropDatabase, start, app, post, gql, uploadJson, login, SAVE_PAGE,
-  SAVE_ANNOUNCEMENT, loginWith, CONFIG_QUERY, SAVE_CONFIG, NO_COLORS, CONFIG, NAVIGATION, SAVE_NAVIGATION,
-  slugsOf, saveNavigation, resetNavigation, EXTENSIONS_QUERY, SET_EXTENSION, siteClient,
+  USER, PNG, createDatabase, dropDatabase, start, app, post, gql, uploadJson, login, SAVE_PAGE, SAVE_ANNOUNCEMENT, loginWith, CONFIG_QUERY, SAVE_CONFIG, NO_COLORS, CONFIG, NAVIGATION, SAVE_NAVIGATION, slugsOf, saveNavigation, resetNavigation, EXTENSIONS_QUERY, SET_EXTENSION,
 } from './helpers.js';
 
 test('site config starts with the demo content and only logged-in users can edit it', async () => {
@@ -205,53 +200,6 @@ test('extensions can be disabled and enabled: their API, menu links and pages ar
     });
   } finally {
     await site.stop();
-  }
-});
-
-test('announcements have an RSS feed that the extension settings control', async () => {
-  const publicDir = mkdtempSync(join(tmpdir(), 'resroom-public-'));
-  writeFileSync(join(publicDir, 'index.html'), '<html><head></head><body><div id="app"></div></body></html>');
-  const ORIGIN = 'https://resroom.example.edu.tw';
-  const site = await start({ publicDir, siteUrl: ORIGIN });
-  try {
-    const client = siteClient(site, (await login(USER.username, USER.password, site.base)).headers);
-    const add = async (title, content, publishedAt) => (await client.gql(SAVE_ANNOUNCEMENT, { title, content, publishedAt })).data.saveAnnouncement;
-    await add('較舊的公告', '舊的內容', '2026-01-01T00:00:00Z');
-    const item = await add('聚餐 <報名> & 說明', '見[服務](/about)與**重點**', '2026-01-02T03:04:05Z');
-    await add('還沒發布', '秘密', '2999-01-01T00:00:00Z');
-    const feed = async () => {
-      await site.noscript.refresh();
-      return fetch(`${site.base}/announcements/rss.xml`);
-    };
-    const SET = 'mutation ($settings: String!) { setExtensionSettings(key: "ANNOUNCEMENTS", settings: $settings) { settings } }';
-    const set = (settings) => client.gql(SET, { settings: JSON.stringify(settings) });
-
-    const response = await feed();
-    assert.equal(response.headers.get('content-type'), 'application/rss+xml; charset=utf-8');
-    const text = await response.text();
-    assert.deepEqual([...text.matchAll(/<item>\s*<title>(.*?)<\/title>/g)].map((m) => m[1]), ['聚餐 &#60;報名&#62; &#38; 說明', '較舊的公告']);
-    assert.ok(text.includes(`<link>${ORIGIN}/announcements/${item.id}</link>`));
-    assert.ok(text.includes('<pubDate>Fri, 02 Jan 2026 03:04:05 GMT</pubDate>'));
-    assert.ok(text.includes(`&#60;a href=&#34;${ORIGIN}/about&#34;&#62;`));
-    assert.ok((await (await fetch(site.base)).text()).includes(`type="application/rss+xml" title="最新消息｜示範學校資源教室" href="${ORIGIN}/announcements/rss.xml"`));
-
-    await set({ rssLimit: 1, rssContent: 'summary' });
-    const short = await (await feed()).text();
-    assert.equal(short.match(/<item>/g).length, 1);
-    assert.ok(!short.includes('<content:encoded>'));
-    assert.match((await set({ rssLimit: 0 })).errors[0].message, /RSS 的公告數量/);
-
-    await set({ rss: false });
-    assert.equal((await feed()).status, 404);
-    assert.ok(!(await (await fetch(`${site.base}/announcements`)).text()).includes('rss'));
-    await set({ rss: true });
-    assert.equal((await feed()).status, 200);
-    await client.gql(SET_EXTENSION, { key: 'ANNOUNCEMENTS', enabled: false });
-    assert.equal((await feed()).status, 404);
-    assert.equal((await fetch(`${site.base}/photos/rss.xml`)).status, 404);
-  } finally {
-    await site.stop();
-    rmSync(publicDir, { recursive: true, force: true });
   }
 });
 
