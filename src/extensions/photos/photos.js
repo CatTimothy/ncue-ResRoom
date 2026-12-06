@@ -27,6 +27,12 @@ export const photosTypeDefs = /* GraphQL */ `
     createdAt: String!
   }
 
+  "批次修改說明的一張照片"
+  input PhotoAltInput {
+    id: ID!
+    alt: String!
+  }
+
   extend type Query {
     "隱藏的相簿只有管理相簿的人拿得到照片，其他人是空的清單"
     photos(albumId: ID!, limit: Int = 50, offset: Int = 0): [Photo!]!
@@ -43,8 +49,8 @@ export const photosTypeDefs = /* GraphQL */ `
     deletePhotos(ids: [ID!]!): Int!
     "移到另一本相簿，排在最前面，彼此的順序不變"
     movePhotos(ids: [ID!]!, albumId: ID!): Int!
-    "說明改成 alt；fromFilename 是 true 時改用各自不含副檔名的原始檔名（沒有檔名的照片不變）"
-    setPhotosAlt(ids: [ID!]!, alt: String, fromFilename: Boolean = false): Int!
+    "每張照片各自的說明"
+    updatePhotoAlts(items: [PhotoAltInput!]!): Int!
   }
 `;
 
@@ -121,12 +127,15 @@ export function createPhotosResolvers({ db, storage }) {
         return changes;
       },
 
-      async setPhotosAlt(_, { ids, alt, fromFilename }) {
-        if (!fromFilename && !alt?.trim()) fail('請輸入照片說明');
+      async updatePhotoAlts(_, { items }) {
+        const ids = batchIds(items.map((item) => item.id));
+        const alts = items.map((item) => item.alt.trim());
+        if (alts.some((alt) => !alt)) fail('照片說明不可為空');
+        if (alts.some((alt) => alt.length > 500)) fail('照片說明不可超過 500 字');
         const { changes } = await db.prepare(`
-          UPDATE photos SET alt = CASE WHEN $3 THEN COALESCE(NULLIF(left(btrim(regexp_replace(filename, '\.[^.]*$', '')), 500), ''), alt) ELSE $2 END
-          WHERE id = ANY($1::bigint[]) AND album_id IS NOT NULL
-        `).run(batchIds(ids), fromFilename ? null : alt.trim(), fromFilename);
+          UPDATE photos p SET alt = v.alt FROM unnest($1::bigint[], $2::text[]) AS v (id, alt)
+          WHERE p.id = v.id AND p.album_id IS NOT NULL
+        `).run(ids, alts);
         return changes;
       },
     }),

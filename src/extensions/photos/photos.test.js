@@ -60,14 +60,17 @@ test('photos can be deleted, moved and renamed in batches', async () => {
   assert.deepEqual(await altsOf(target.id), ['p3', 'p1', 't1']);
   assert.deepEqual(await altsOf(album.id), ['p4', 'p2']);
 
-  // 改說明：同一段文字，或各自的檔名
-  const SET = 'mutation ($ids: [ID!]!, $alt: String, $fromFilename: Boolean) { setPhotosAlt(ids: $ids, alt: $alt, fromFilename: $fromFilename) }';
-  assert.equal((await gql(SET, { ids: [ids.p2, ids.p4], alt: '  活動合照 ' })).data.setPhotosAlt, 2);
-  assert.deepEqual(await altsOf(album.id), ['活動合照', '活動合照']);
-  assert.equal((await gql(SET, { ids: [ids.p2], fromFilename: true })).data.setPhotosAlt, 1);
-  assert.deepEqual(await altsOf(album.id), ['活動合照', 'p2']);
-  assert.equal((await gql(SET, { ids: [ids.p2], alt: ' ' })).errors[0].message, '請輸入照片說明');
-  assert.equal((await gql(SET, { ids: [], alt: 'x' })).errors[0].message, '請先選擇照片');
+  // 改說明：每張各自的說明，前後空白會去掉
+  const SET = 'mutation ($items: [PhotoAltInput!]!) { updatePhotoAlts(items: $items) }';
+  const set = (items) => gql(SET, { items });
+  assert.equal((await set([{ id: ids.p2, alt: '  合照 ' }, { id: ids.p4, alt: '頒獎' }])).data.updatePhotoAlts, 2);
+  assert.deepEqual(await altsOf(album.id), ['頒獎', '合照']);
+  assert.equal((await set([{ id: ids.p2, alt: ' ' }])).errors[0].message, '照片說明不可為空');
+  assert.equal((await set([{ id: ids.p2, alt: 'x'.repeat(501) }])).errors[0].message, '照片說明不可超過 500 字');
+  assert.equal((await set([])).errors[0].message, '請先選擇照片');
+  assert.deepEqual(await altsOf(album.id), ['頒獎', '合照']);
+  // 照片的原始檔名，讓網站可以改用檔名當說明
+  assert.deepEqual((await gql(PHOTOS, { albumId: album.id })).data.photos.map((photo) => photo.filename), ['p4.png', 'p2.png']);
 
   // 刪除
   const removed = await gql('mutation ($ids: [ID!]!) { deletePhotos(ids: $ids) }', { ids: [ids.p2, ids.p4] });

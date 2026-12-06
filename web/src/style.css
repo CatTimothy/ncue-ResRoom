@@ -2038,17 +2038,59 @@ h2 {
   color: var(--on-accent);
 }
 
+/* 批次修改說明：工具列，與每張照片一列（左邊是預覽圖） */
+.batch-alt__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.batch-alt__tools .field {
+  flex: 1 1 16rem;
+}
+
+.batch-alt {
+  display: grid;
+  gap: 0.75rem;
+  max-height: 60vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.batch-alt li {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.batch-alt img {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  border-radius: 0.5rem;
+  background: var(--line);
+  object-fit: contain;
+}
+
 /* 小圖：一列放比較多張，按鈕放在照片下方 */
 .photo-grid.photo-grid--small {
   grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
   gap: 0.5rem;
 }
 
-.photo-grid--small .photo-actions,
-.photo-grid--list .photo-actions {
+/* 相簿照片的管理按鈕一律放在照片下方，不蓋住照片 */
+.photo-grid .photo-actions {
   position: static;
   flex-wrap: wrap;
-  margin-top: 0.25rem;
+  justify-content: flex-end;
+  margin-top: 0.5rem;
+}
+
+.photo-grid--list .photo-actions {
+  margin-top: 0;
 }
 
 /* 列表：每張一列，縮圖、說明與檔名、按鈕 */

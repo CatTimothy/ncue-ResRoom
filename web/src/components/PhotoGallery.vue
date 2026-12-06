@@ -115,6 +115,8 @@ const setView = (key) => { photoView.value = key; };
 const selecting = ref(false);
 const selected = ref([]); // 照片 id，依點選的順序
 const isSelected = (photo) => selected.value.includes(photo.id);
+/** 選取的照片，依畫面上的順序 */
+const selectedPhotos = computed(() => props.photos.filter(isSelected));
 
 function toggleSelecting() {
   selecting.value = !selecting.value;
@@ -226,8 +228,8 @@ function onDragEnd() {
       :aria-disabled="!selected.length"
       download
     >下載</a>
-    <button type="button" class="button button--small button--quiet" :disabled="!selected.length" @click="batchDialog.open('alt', selected)">改說明</button>
-    <button type="button" class="button button--small button--quiet" :disabled="!selected.length" @click="batchDialog.open('move', selected)">移到相簿</button>
+    <button type="button" class="button button--small button--quiet" :disabled="!selected.length" @click="batchDialog.open('alt', selectedPhotos)">改說明</button>
+    <button type="button" class="button button--small button--quiet" :disabled="!selected.length" @click="batchDialog.open('move', selectedPhotos)">移到相簿</button>
     <button type="button" class="button button--small" :disabled="!selected.length" @click="removeSelected">刪除</button>
   </div>
 

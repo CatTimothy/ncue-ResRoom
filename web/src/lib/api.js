@@ -264,10 +264,11 @@ export const movePhotos = (ids, albumId) => mutate(
   { ids, albumId },
   `已移動 ${ids.length} 張照片`,
 );
-export const setPhotosAlt = (ids, { alt = null, fromFilename = false }) => mutate(
-  'mutation ($ids: [ID!]!, $alt: String, $fromFilename: Boolean) { setPhotosAlt(ids: $ids, alt: $alt, fromFilename: $fromFilename) }',
-  { ids, alt, fromFilename },
-  `已修改 ${ids.length} 張照片的說明`,
+/** items 是 [{ id, alt }] */
+export const updatePhotoAlts = (items) => mutate(
+  'mutation ($items: [PhotoAltInput!]!) { updatePhotoAlts(items: $items) }',
+  { items },
+  `已修改 ${items.length} 張照片的說明`,
 );
 /** 選取的照片原始檔打包成 ZIP 的下載網址（src/http/photo-zip.js） */
 export const photoZipUrl = (ids) => `/files/photos.zip?ids=${ids.join(',')}`;
