@@ -8,11 +8,14 @@ import UserSettings from './components/UserSettings.vue';
 import { isDisabledRoute } from './router.js';
 import NotFound from './views/NotFound.vue';
 import { DEFAULT_NAVIGATION, mapMenus, menuLink } from './shared/navigation.js';
-import { navigation, siteConfig, siteImage } from './lib/siteConfig.js';
+import { isExtensionEnabled, navigation, siteConfig, siteImage } from './lib/siteConfig.js';
+import { EXTENSIONS } from './extensions/index.js';
 import { themeMode, toggleTheme } from './lib/theme.js';
 import { useDropdown } from './composables/useDropdown.js';
 
 const route = useRoute();
+/** 啟用中的擴充功能放在每頁內容下方的元件（例如留言區）；元件自己依 route.meta.contentType 決定要不要顯示 */
+const footers = computed(() => EXTENSIONS.filter((extension) => extension.footer && isExtensionEnabled(extension.key)));
 const router = useRouter();
 const settings = useTemplateRef('settings');
 const loginDialog = useTemplateRef('loginDialog');
@@ -154,7 +157,10 @@ async function signOut() {
   <main id="main" tabindex="-1">
     <RouterView v-slot="{ Component, route: current }">
       <NotFound v-if="isDisabledRoute(current)" />
-      <component :is="Component" v-else />
+      <template v-else>
+        <component :is="Component" />
+        <component :is="extension.footer" v-for="extension in footers" :key="extension.key" :route="current" />
+      </template>
     </RouterView>
   </main>
 

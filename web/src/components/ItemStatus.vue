@@ -1,11 +1,16 @@
 <script setup>
+import { onBeforeUnmount, watch } from 'vue';
 import { savedTimeText } from '../shared/format.js';
+import { contentMissing } from '../lib/page.js';
 
-defineProps({
+const props = defineProps({
   /** useCachedItem 的回傳值 */
   state: { type: Object, required: true },
   what: { type: String, required: true },
 });
+
+watch(() => props.state.status.value, (status) => { contentMissing.value = status === 'missing'; }, { immediate: true });
+onBeforeUnmount(() => { contentMissing.value = false; });
 </script>
 
 <template>

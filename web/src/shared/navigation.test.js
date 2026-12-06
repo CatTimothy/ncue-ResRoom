@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { EXTENSION_METAS } from '../extensions/meta.js';
 import { allLinks, editorRows, linkInput, menuLink, moveLink, navigationKeys, parsePageUrl } from './navigation.js';
 
 test('連結換成網址與名稱：root 的頁面在第一層，其他頁面在 /pages 底下', () => {
   assert.deepEqual(menuLink({ service: 'HOME', page: null }), { key: 'HOME', to: '/', label: '首頁' });
   assert.deepEqual(menuLink({ service: null, page: { slug: 'about', title: '簡介', root: true } }), { key: 'page:about', to: '/about', label: '簡介' });
   assert.equal(menuLink({ service: null, page: { slug: 'photo-wall', title: '照片', root: false } }).to, '/pages/photo-wall');
+  // 擴充功能有 menuLabel 時，選單用它而不是擴充功能的名稱
+  assert.deepEqual(menuLink({ service: 'ARTALK', page: null }), { key: 'ARTALK', to: '/comments', label: '最新留言' });
 });
 
 test('頁面網址輸入框：開頭有 / 在第一層，沒有或寫 /pages/ 在 /pages 底下', () => {
@@ -27,7 +30,7 @@ test('編輯畫面列出還沒放進選單的功能與頁面，找不到的與�
   const rows = editorRows({ utility: ['HOME', 'page:gone', 'HOME'], main: ['page:a', 'HOME'] }, links);
   assert.deepEqual(rows.utility.map((link) => link.key), ['HOME']);
   assert.deepEqual(rows.main.map((link) => link.key), ['page:a']);
-  assert.deepEqual(rows.unused.map((link) => link.key), ['ANNOUNCEMENTS', 'PHOTOS', 'DOCUMENTS', 'page:b']);
+  assert.deepEqual(rows.unused.map((link) => link.key), [...EXTENSION_METAS.map((meta) => meta.key), 'page:b']);
 });
 
 test('移動連結：同一列換位置、換到另一列，或從選單移除', () => {

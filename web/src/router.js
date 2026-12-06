@@ -18,7 +18,8 @@ const safeRedirect = (target) => (typeof target === 'string' && /^\/(?![/\\])/.t
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', component: Home },
+    // meta.contentType 是頁面內容的種類，擴充功能的 footer（例如留言區）依此決定要不要顯示
+    { path: '/', component: Home, meta: { contentType: 'home' } },
     // 擴充功能的網址（web/src/extensions）；停用時由 App.vue 顯示找不到頁面
     ...extensionRoutes(),
     { path: '/pages', component: Pages, meta: { title: '所有頁面' } },
@@ -27,7 +28,7 @@ export const router = createRouter({
       path: '/pages/:slug',
       component: PageView,
       props: (to) => ({ slug: to.params.slug, root: false, fallbackTitle: BUILT_IN_PAGES[to.params.slug] ?? '' }),
-      meta: { title: '' },
+      meta: { title: '', contentType: 'page' },
     },
     { path: '/settings', component: SiteSettings, children: settingsRoutes },
     // 擴充功能的管理移到網站設定裡，舊的網址轉過去
@@ -41,7 +42,7 @@ export const router = createRouter({
       sensitive: true, // 頁面網址只有小寫，/Test 不是頁面
       component: PageView,
       props: (to) => ({ slug: to.params.slug, root: true, fallbackTitle: BUILT_IN_PAGES[to.params.slug] ?? '' }),
-      meta: { title: '' },
+      meta: { title: '', contentType: 'page' },
     },
     { path: '/:rest(.*)*', component: NotFound, meta: { title: '找不到頁面' } },
   ],

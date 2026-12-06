@@ -4,6 +4,7 @@ import meta from './meta.js';
 
 export default {
   ...meta,
-  routes: [{ path: meta.path, component: Documents }],
+  routes: [{ path: meta.path, component: Documents, meta: { contentType: 'documents' } }],
   home: null,
+  footer: null,
 };

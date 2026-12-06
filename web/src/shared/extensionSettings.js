@@ -4,6 +4,9 @@
 const SETTING_TYPES = {
   toggle: (definition, value) => typeof value === 'boolean',
   select: (definition, value) => typeof value === 'string' && Object.hasOwn(definition.options ?? {}, value),
+  // 文字，最多 maxLength（預設 200）字；format: 'url' 時要是 http 或 https 的網址，空白表示沒有設定
+  text: (definition, value) => typeof value === 'string' && value.length <= (definition.maxLength ?? 200)
+    && (definition.format !== 'url' || value === '' || /^https?:\/\/[^\s/?#]+[^\s]*$/.test(value)),
   // unlimited: true 的數值可以是 0，表示不限
   number: (definition, value) => Number.isInteger(value)
     && ((definition.unlimited && value === 0) || (value >= definition.min && value <= definition.max)),
@@ -37,7 +40,9 @@ export const settingRange = ({ min, max, unit = '', unlimited = false }) => `${m
 export function settingsError(meta, values) {
   for (const [name, definition] of Object.entries(meta.settings)) {
     if (!isValidSetting(definition, values[name])) {
-      return definition.type === 'number' ? `「${definition.label}」須為 ${settingRange(definition)}` : `「${definition.label}」的值不正確`;
+      if (definition.type === 'number') return `「${definition.label}」須為 ${settingRange(definition)}`;
+      if (definition.format === 'url') return `「${definition.label}」須為 http:// 或 https:// 開頭的網址`;
+      return `「${definition.label}」的值不正確`;
     }
     const { atMost } = definition;
     if (atMost && values[name] > values[atMost]) {
@@ -76,12 +81,20 @@ const META_FIELDS = {
   settings: [isObject, '要是 { 名稱: 定義 }，沒有時寫 {}'],
 };
 
+/** 選填的欄位 → [檢查, 說明] */
+const OPTIONAL_META_FIELDS = {
+  menuLabel: [(value) => typeof value === 'string' && value.trim() !== '', '要是選單上顯示的名稱'],
+};
+
 /** 檢查 meta.js 的格式，回傳問題的清單 */
 export function metaProblems(meta) {
   if (!isObject(meta)) return ['meta.js 要 export default 一個物件'];
   const problems = Object.entries(META_FIELDS)
     .filter(([field, [isValid]]) => !isValid(meta[field]))
     .map(([field, [, message]]) => `${field} ${message}`);
+  for (const [field, [isValid, message]] of Object.entries(OPTIONAL_META_FIELDS)) {
+    if (meta[field] !== undefined && !isValid(meta[field])) problems.push(`${field} ${message}`);
+  }
   for (const permission of Object.keys(isObject(meta.permissions) ? meta.permissions : {})) {
     if (!isKey(permission)) problems.push(`權限 ${permission} 要是英文大寫、數字與底線`);
   }

@@ -152,6 +152,7 @@ test('extensions can be disabled and enabled: their API, menu links and pages ar
     const { extensions } = (await call(EXTENSIONS_QUERY, {}, {})).data;
     assert.deepEqual(extensions.map(({ key, path, system, enabled }) => [key, path, system, enabled]), [
       ['ANNOUNCEMENTS', '/announcements', true, true], ['PHOTOS', '/photos', true, true], ['DOCUMENTS', '/documents', true, true],
+      ['ARTALK', '/comments', false, true],
     ]);
 
     assert.equal((await call(SET_EXTENSION, { key: 'DOCUMENTS', enabled: false }, {})).errors[0].extensions.code, 'UNAUTHENTICATED');

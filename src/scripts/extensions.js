@@ -154,6 +154,7 @@ export default {
   ...meta,
   routes: [{ path: meta.path, component: ${page} }],
   home: null, // 首頁區塊元件
+  footer: null, // 每頁內容下方的元件，例如留言區
 };
 `,
     [`web/src/extensions/${folder}/${page}.vue`]: `<script setup>

@@ -61,6 +61,13 @@ defineExpose({ open });
         <select v-if="setting.type === 'select'" v-model="form.values[name]">
           <option v-for="(optionLabel, value) in setting.options" :key="value" :value="value">{{ optionLabel }}</option>
         </select>
+        <input
+          v-else-if="setting.type === 'text'"
+          v-model.trim="form.values[name]"
+          :type="setting.format === 'url' ? 'url' : 'text'"
+          :maxlength="setting.maxLength ?? 200"
+          :placeholder="setting.format === 'url' ? 'https://' : ''"
+        />
         <span v-else-if="setting.unlimited && form.values[name] === 0">不限</span>
         <input v-else v-model.number="form.values[name]" type="number" required :min="setting.min" :max="setting.max" step="1" />
       </label>

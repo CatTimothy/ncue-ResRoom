@@ -13,7 +13,8 @@ export const BUILT_IN_PAGES = {
 /** 頁首選單可以連到的網站功能：首頁與每個擴充功能，對應 API 的 NavService；名稱也是這些頁面的標題 */
 export const SERVICES = {
   HOME: { to: '/', label: '首頁' },
-  ...Object.fromEntries(EXTENSION_METAS.map(({ key, path, label }) => [key, { to: path, label }])),
+  // 選單用 menuLabel（選填），沒有時用擴充功能的名稱
+  ...Object.fromEntries(EXTENSION_METAS.map(({ key, path, label, menuLabel }) => [key, { to: path, label: menuLabel ?? label }])),
 };
 
 /** 選單還沒載入時用的排列，和資料庫建立時的內容一樣（test/site.test.js 會比對）；頁面由 seed-content 加入 */

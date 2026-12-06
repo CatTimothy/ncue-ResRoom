@@ -8,9 +8,10 @@ import UploadByLink from './UploadByLink.vue';
 export default {
   ...meta,
   routes: [
-    { path: meta.path, component: Albums },
+    { path: meta.path, component: Albums, meta: { contentType: 'albumList' } },
     { path: `${meta.path}/upload/:token`, component: UploadByLink, props: true, meta: { title: '上傳照片' } },
-    { path: `${meta.path}/:id`, component: Album, props: true },
+    { path: `${meta.path}/:id`, component: Album, props: true, meta: { contentType: 'album' } },
   ],
   home: HomeSection,
+  footer: null,
 };

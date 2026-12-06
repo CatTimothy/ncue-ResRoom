@@ -77,6 +77,7 @@ export default {
 | `label` | 名稱，顯示在選單、頁面標題與「擴充功能」頁 |
 | `description` | 一句話的說明，顯示在「擴充功能」頁 |
 | `path` | 第一層網址。放在第一層的頁面不能使用這個網址 |
+| `menuLabel`（選填） | 頁首選單上的名稱，和 `label` 不同時才寫，例如留言系統（Artalk）在選單上叫「最新留言」 |
 | `order` | 數字，由小到大決定首頁區塊、權限清單的順序。系統擴充功能是 10、20、30 |
 | `system` | 隨系統提供的才是 `true`。只有系統擴充功能的權限是輸出、匯入網站資料的必要權限 |
 | `permissions` | `{ 權限: 顯示名稱 }`，會自動加進權限清單（GraphQL 的 `Permission` 列舉、帳號管理的勾選項目）。不需要時寫 `{}` |
@@ -90,7 +91,7 @@ export default {
 
 | 欄位 | 說明 |
 | --- | --- |
-| `type` | `toggle`（開關，值是 `true`、`false`）、`select`（選單）、`number`（整數） |
+| `type` | `toggle`（開關，值是 `true`、`false`）、`select`（選單）、`number`（整數）、`text`（文字） |
 | `label`、`description` | 名稱與說明；不需要說明時寫 `''` |
 | `default` | 還沒儲存、或儲存的值不符合定義時使用的值 |
 | `options` | 只有 `select`：`{ 值: 顯示名稱 }` |
@@ -98,6 +99,8 @@ export default {
 | `unit`（選填） | 只有 `number`：單位，例如 `'MB'`、`'天'`，顯示在名稱後面與錯誤訊息裡 |
 | `unlimited`（選填） | 只有 `number`：`true` 時可以勾選「不限」，存成 `0` |
 | `atMost`（選填） | 只有 `number`：另一項數值設定的名稱，這項不能大於它，例如預設天數不超過天數上限 |
+| `maxLength`（選填） | 只有 `text`：最多幾個字，預設 200 |
+| `format`（選填） | 只有 `text`：`'url'` 時要是 `http://` 或 `https://` 開頭的網址，空白表示沒有設定 |
 | `attribute`（選填） | `true` 時把值寫成 `<html>` 的屬性，例如 `data-documents-preview-height="tall"`，樣式可以直接依設定調整；沒有 JavaScript 時的頁面與靜態網站也有 |
 
 讀取設定：網站用 `../../lib/siteConfig.js` 的 `extensionSettings(key)`，`static.js` 用 `site.settings[key]`，其他伺服器程式用 `src/extensions/state.js` 的 `extensionSettingsOf(db, key)`。三者都已經補上預設值。
@@ -121,11 +124,14 @@ export default {
     { path: `${meta.path}/:id`, component: EventPage, props: true },
   ],
   home: HomeSection, // 沒有首頁區塊時寫 null
+  footer: null,      // 放在每頁內容下方的元件，例如留言區；沒有時寫 null
 };
 ```
 
 - `routes` 是 vue-router 的路由，網址要在 `meta.path` 底下。頁面標題預設是 `label`，可以用 `meta: { title }` 改。
 - `home` 是首頁的區塊元件（沒有時寫 `null`），依 `order` 排在主視覺下方。參考 `announcements/HomeSection.vue`。
+- `footer` 是放在**每一頁**內容下方的元件（沒有時寫 `null`），收到 `route` 屬性，自己決定要不要顯示。路由的 `meta.contentType` 標示頁面內容的種類：`home`、`page`（自訂頁面）、`announcement`、`announcementList`、`album`、`albumList`、`documents`；網站設定等管理頁沒有。內容找不到時 `../../lib/page.js` 的 `contentMissing` 是 `true`。參考 `artalk/CommentSection.vue`。
+- 新增有內容的網址時，記得在路由加上 `meta: { contentType }`，`footer` 才知道這是什麼頁面。
 - 停用時，網址會顯示「找不到這個頁面」，選單連結與首頁區塊也會隱藏。
 
 畫面可以用網站共用的程式：
