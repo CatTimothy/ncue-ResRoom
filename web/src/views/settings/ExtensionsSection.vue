@@ -1,9 +1,9 @@
 <script setup>
 import { ref, useTemplateRef } from 'vue';
-import ExtensionSettingsDialog from '../components/ExtensionSettingsDialog.vue';
-import { can, setExtensionEnabled, userChecked } from '../lib/api.js';
-import { extensionStates } from '../lib/siteConfig.js';
-import { extensionMeta } from '../extensions/meta.js';
+import ExtensionSettingsDialog from '../../components/ExtensionSettingsDialog.vue';
+import { setExtensionEnabled } from '../../lib/api.js';
+import { extensionStates } from '../../lib/siteConfig.js';
+import { extensionMeta } from '../../extensions/meta.js';
 
 const settingsDialog = useTemplateRef('settingsDialog');
 const hasSettings = (extension) => Object.keys(extensionMeta(extension.key)?.settings ?? {}).length > 0;
@@ -27,12 +27,8 @@ async function toggle(extension) {
 </script>
 
 <template>
-  <div class="page">
-    <h1 class="stop">擴充功能</h1>
-    <p v-if="!userChecked" class="loading">載入中…</p>
-    <p v-else-if="!can('MANAGE_SITE_CONFIG')">你沒有管理擴充功能的權限。</p>
-
-    <section v-else class="settings-group pages-section" aria-labelledby="extensions-title">
+  <div class="form form--page">
+    <section class="settings-group pages-section" aria-labelledby="extensions-title">
       <h2 id="extensions-title" class="settings-group__title">已安裝的擴充功能</h2>
       <p class="site-data__text">
         停用後，該功能的網址、頁首選單的連結、首頁區塊與靜態網站的頁面都會隱藏，已有的內容會保留；重新啟用時，若頁首選單沒有它，會加到主選單的最後。

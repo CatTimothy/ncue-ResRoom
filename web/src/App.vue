@@ -89,8 +89,7 @@ async function signOut() {
         <ul v-show="accountOpen" id="account-menu" class="dropdown__menu" aria-label="帳號選單">
           <li><RouterLink to="/pages" active-class="is-current">所有頁面</RouterLink></li>
           <li v-if="can('MANAGE_SITE_CONFIG')"><RouterLink to="/settings" active-class="is-current">網站設定</RouterLink></li>
-          <li v-if="can('MANAGE_SITE_CONFIG')"><RouterLink to="/extensions" active-class="is-current">擴充功能</RouterLink></li>
-          <li><button type="button" @click="openSettings">帳號設定</button></li>
+                    <li><button type="button" @click="openSettings">帳號設定</button></li>
           <li><button type="button" @click="signOut">登出</button></li>
         </ul>
       </div>

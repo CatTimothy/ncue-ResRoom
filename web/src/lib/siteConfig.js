@@ -1,7 +1,6 @@
 import { computed, watchEffect } from 'vue';
 import { fetchExtensions, fetchNavigation, fetchSiteConfig } from './api.js';
 import { DEFAULT_IMAGES } from '../shared/defaultImages.js';
-import { DEFAULT_LIMITS } from '../shared/limits.js';
 import { settingAttributes, settingsOf } from '../shared/extensionSettings.js';
 import { EXTENSION_METAS, extensionMeta } from '../extensions/meta.js';
 import { pageName } from './page.js';
@@ -32,9 +31,6 @@ watchEffect(() => {
   const settings = (key) => extensionStates.value?.find((extension) => extension.key === key)?.settings;
   for (const [name, value] of settingAttributes(EXTENSION_METAS, settings)) document.documentElement.setAttribute(name, value);
 });
-
-/** 網站設定的數值（web/src/shared/limits.js）；載入前是預設值 */
-export const siteLimits = computed(() => siteConfig.value?.limits ?? DEFAULT_LIMITS);
 
 /** 設定的圖片網址，沒有設定時用內建的圖片 */
 export const siteImage = (field) => computed(() => siteConfig.value?.[field] ?? DEFAULT_IMAGES[field]);

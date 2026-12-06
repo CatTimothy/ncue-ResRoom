@@ -3,14 +3,15 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { fail, gqlError } from '../../lib/errors.js';
 import { requirePermission, withPermission } from '../../lib/guards.js';
-import { getLimits, rangeError } from '../../lib/limits.js';
+import { rangeError } from '../../lib/limits.js';
+import { extensionSettingsOf } from '../state.js';
 import { megabytes } from '../../lib/storage.js';
 
 const hashToken = (token) => createHash('sha256').update(token).digest();
 
-/** 經由上傳連結上傳的單一檔案上限（網站設定的 limits.linkMaxFileMb）；有帳號的人上傳照片不限大小 */
+/** 經由上傳連結上傳的單一檔案上限（擴充功能設定的 linkMaxFileMb）；有帳號的人上傳依網站限制的 uploadMaxMb */
 export async function maxLinkUploadBytes(db) {
-  const { linkMaxFileMb } = await getLimits(db);
+  const { linkMaxFileMb } = await extensionSettingsOf(db, 'PHOTOS');
   return linkMaxFileMb === 0 ? Infinity : linkMaxFileMb * 1024 * 1024; // 0 表示不限
 }
 
@@ -84,7 +85,7 @@ export function createUploadLinksResolvers({ db, storage }) {
     Mutation: {
       ...withPermission('MANAGE_ALBUMS', {
         async createAlbumUploadLink(_, { albumId, days: givenDays, maxUploads: givenUploads }, context) {
-          const limits = await getLimits(db);
+          const limits = await extensionSettingsOf(db, 'PHOTOS');
           const days = givenDays ?? limits.linkDefaultDays;
           const maxUploads = givenUploads ?? limits.linkDefaultUploads;
           const problem = rangeError('有效天數', days, 1, limits.linkMaxDays, '天')

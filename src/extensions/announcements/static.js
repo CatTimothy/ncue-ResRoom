@@ -3,7 +3,7 @@ import {
   groupByYear, monthDayText, rocDateText, rocDateTimeText, rocShortDate, wasEdited,
 } from '../../../web/src/shared/format.js';
 import { renderAnnouncement } from '../../lib/content.js';
-import { getLimits } from '../../lib/limits.js';
+import { extensionSettingsOf } from '../state.js';
 import {
   articleBody, emptyStatus, excerpt, firstImage, HOME_CRUMB, html, latest, listMeta, page, textOf,
 } from '../../static-site/template.js';
@@ -93,8 +93,8 @@ export default {
       SELECT * FROM announcements WHERE published_at <= now() ORDER BY published_at DESC, id DESC
     `).all();
     const { next } = await db.prepare('SELECT min(published_at) AS next FROM announcements WHERE published_at > now()').get();
-    // 首頁顯示的則數由網站設定決定（limits.homeAnnouncements）
-    return { items, nextChange: next, homeCount: (await getLimits(db)).homeAnnouncements };
+    // 首頁顯示的則數由擴充功能的設定決定（meta.js 的 homeAnnouncements）
+    return { items, nextChange: next, homeCount: (await extensionSettingsOf(db, 'ANNOUNCEMENTS')).homeAnnouncements };
   },
 
   /** 首頁「最新消息」區塊 */

@@ -1,4 +1,4 @@
-import { isObject, isValidSetting, settingDefinition } from '../../web/src/shared/extensionSettings.js';
+import { isObject, isValidSetting, settingDefinition, settingRange, settingsError } from '../../web/src/shared/extensionSettings.js';
 import { EXTENSIONS } from '../extensions/index.js';
 import { extensionStates, isExtensionEnabled } from '../extensions/state.js';
 import { fail, gqlError } from '../lib/errors.js';
@@ -74,8 +74,14 @@ export function createExtensionsResolvers({ db }) {
         if (!isObject(changes)) fail('設定格式錯誤');
         for (const [name, value] of Object.entries(changes)) {
           const definition = settingDefinition(extension, name) ?? fail(`「${extension.label}」沒有「${name}」這項設定`);
-          if (!isValidSetting(definition, value)) fail(`「${definition.label}」的值不正確`);
+          if (!isValidSetting(definition, value)) {
+            fail(definition.type === 'number' ? `「${definition.label}」須為 ${settingRange(definition)}` : `「${definition.label}」的值不正確`);
+          }
         }
+        // 項目之間的限制（例如預設天數不超過天數上限）要和其他項目目前的值一起檢查
+        const current = (await extensionStates(db)).find((state) => state.extension.key === key).settings;
+        const problem = settingsError(extension, { ...current, ...changes });
+        if (problem) fail(problem);
         // 新的記錄視為啟用，和沒有記錄時一樣
         await db.prepare(`
           INSERT INTO extensions (key, enabled, settings) VALUES ($1, true, $2::jsonb)

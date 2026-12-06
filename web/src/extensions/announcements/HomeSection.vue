@@ -1,14 +1,18 @@
 <script setup>
+import { computed } from 'vue';
 import { fetchAnnouncements } from '../../lib/api.js';
 import ListStatus from '../../components/ListStatus.vue';
 import { usePagedList } from '../../composables/usePagedList.js';
-import { siteLimits } from '../../lib/siteConfig.js';
+import { extensionSettings } from '../../lib/siteConfig.js';
 import AnnouncementList from './AnnouncementList.vue';
 
+/** 擴充功能的設定（meta.js 的 settings） */
+const settings = computed(() => extensionSettings('ANNOUNCEMENTS'));
+
 const announcements = usePagedList(
-  () => `home:announcements:${siteLimits.value.homeAnnouncements}`,
+  () => `home:announcements:${settings.value.homeAnnouncements}`,
   fetchAnnouncements,
-  () => siteLimits.value.homeAnnouncements,
+  () => settings.value.homeAnnouncements,
 );
 </script>
 

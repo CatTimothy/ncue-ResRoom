@@ -9,6 +9,16 @@ export default {
   permissions: { MANAGE_DOCUMENTS: '文件' },
   // 內文的 PDF、Word 預覽（./preview.js）；網站在 <html> 加上 data-documents-preview 等屬性，樣式依此調整
   settings: {
+    documentMaxMb: {
+      type: 'number',
+      label: '每份文件的大小上限',
+      description: '上傳文件時每份的大小上限；也不會超過網站限制的「每個檔案的大小上限」。',
+      unit: 'MB',
+      default: 20,
+      min: 1,
+      max: 500,
+      unlimited: true,
+    },
     preview: {
       type: 'toggle',
       label: '預覽功能',

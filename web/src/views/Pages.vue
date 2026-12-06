@@ -61,7 +61,7 @@ const saveMenus = () => run(async () => {
       <section class="settings-group pages-section" aria-labelledby="services-title">
         <h2 id="services-title" class="settings-group__title">網站功能</h2>
         <div v-if="can('MANAGE_SITE_CONFIG')" class="admin-bar">
-          <RouterLink class="button button--small button--quiet" to="/extensions">管理擴充功能</RouterLink>
+          <RouterLink class="button button--small button--quiet" to="/settings/extensions">管理擴充功能</RouterLink>
         </div>
         <ul class="document-list">
           <li v-for="key in services" :key="key">

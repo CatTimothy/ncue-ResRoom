@@ -651,3 +651,25 @@ BEGIN
     ALTER TABLE documents ADD CONSTRAINT documents_size_check CHECK (size >= 0);
   END IF;
 END $$;
+
+-- 升級舊版：只屬於擴充功能的數值從網站設定（site_config.limits）移到擴充功能的設定（extensions.settings），名稱不變。
+-- 擴充功能已有的設定優先；移完後從 limits 刪除，所以重複執行不會有變化。對照也在 src/site-files/import.js 的 LEGACY_LIMITS
+DO $$
+DECLARE
+  m RECORD;
+  moved JSONB;
+BEGIN
+  FOR m IN SELECT * FROM (VALUES
+    ('ANNOUNCEMENTS', ARRAY['homeAnnouncements']),
+    ('PHOTOS', ARRAY['homeAlbums', 'albumSectionPhotos', 'linkMaxDays', 'linkDefaultDays', 'linkMaxUploads', 'linkDefaultUploads', 'linkMaxFileMb']),
+    ('DOCUMENTS', ARRAY['documentMaxMb'])
+  ) AS v (ext, names)
+  LOOP
+    SELECT COALESCE(jsonb_object_agg(e.key, e.value), '{}') INTO moved
+    FROM site_config c, jsonb_each(c.limits) e WHERE e.key = ANY(m.names);
+    CONTINUE WHEN moved = '{}';
+    INSERT INTO extensions (key, enabled, settings) VALUES (m.ext, true, moved)
+      ON CONFLICT (key) DO UPDATE SET settings = EXCLUDED.settings || extensions.settings;
+    UPDATE site_config SET limits = limits - m.names;
+  END LOOP;
+END $$;

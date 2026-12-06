@@ -1,12 +1,15 @@
 <script setup>
-import { siteLimits } from '../../lib/siteConfig.js';
-import { onBeforeUnmount, onMounted, ref, useId, useTemplateRef } from 'vue';
+import { extensionSettings } from '../../lib/siteConfig.js';
+import { computed, onBeforeUnmount, onMounted, ref, useId, useTemplateRef } from 'vue';
 import { deleteAlbum } from '../../lib/api.js';
 import { albumPhotosKey, cache } from '../../lib/cache.js';
 import { albumDeleteQuestion } from '../../shared/format.js';
 import { confirmDelete } from '../../lib/page.js';
 import AlbumHeader from './AlbumHeader.vue';
 import AlbumPhotos from './AlbumPhotos.vue';
+
+/** 擴充功能的設定（meta.js 的 settings） */
+const settings = computed(() => extensionSettings('PHOTOS'));
 
 const props = defineProps({ album: { type: Object, required: true } });
 defineEmits(['edit']);
@@ -37,7 +40,7 @@ const remove = () => confirmDelete(albumDeleteQuestion(props.album), () => delet
   <section class="album-section" :aria-labelledby="titleId">
     <AlbumHeader :album="album" heading="h2" :heading-id="titleId" linked @edit="$emit('edit', album)" @remove="remove" />
     <div ref="container" class="album-section__photos">
-      <AlbumPhotos v-if="nearViewport" :album-id="album.id" :size="siteLimits.albumSectionPhotos" />
+      <AlbumPhotos v-if="nearViewport" :album-id="album.id" :size="settings.albumSectionPhotos" />
     </div>
   </section>
 </template>

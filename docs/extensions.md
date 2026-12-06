@@ -86,7 +86,7 @@ export default {
 
 ### 細項設定
 
-有細項設定的擴充功能，在「擴充功能」頁會出現「設定」按鈕，開啟的視窗依這些定義產生欄位，值存在 `extensions` 資料表。
+有細項設定的擴充功能，在網站設定的「擴充功能」頁會出現「設定」按鈕，開啟的視窗依這些定義產生欄位，值存在 `extensions` 資料表。
 
 | 欄位 | 說明 |
 | --- | --- |
@@ -95,9 +95,14 @@ export default {
 | `default` | 還沒儲存、或儲存的值不符合定義時使用的值 |
 | `options` | 只有 `select`：`{ 值: 顯示名稱 }` |
 | `min`、`max` | 只有 `number` |
+| `unit`（選填） | 只有 `number`：單位，例如 `'MB'`、`'天'`，顯示在名稱後面與錯誤訊息裡 |
+| `unlimited`（選填） | 只有 `number`：`true` 時可以勾選「不限」，存成 `0` |
+| `atMost`（選填） | 只有 `number`：另一項數值設定的名稱，這項不能大於它，例如預設天數不超過天數上限 |
 | `attribute`（選填） | `true` 時把值寫成 `<html>` 的屬性，例如 `data-documents-preview-height="tall"`，樣式可以直接依設定調整；沒有 JavaScript 時的頁面與靜態網站也有 |
 
-讀取設定：網站用 `../../lib/siteConfig.js` 的 `extensionSettings(key)`，`static.js` 用 `site.settings[key]`，其他伺服器程式用 `src/extensions/state.js` 的 `extensionStates(db)`。三者都已經補上預設值。
+讀取設定：網站用 `../../lib/siteConfig.js` 的 `extensionSettings(key)`，`static.js` 用 `site.settings[key]`，其他伺服器程式用 `src/extensions/state.js` 的 `extensionSettingsOf(db, key)`。三者都已經補上預設值。
+
+只屬於某個擴充功能的數值（例如首頁顯示幾則、上傳大小上限）放在這裡，不要加到網站設定的「網站限制」（`web/src/shared/limits.js`）。
 
 這個檔案伺服器（Node.js）也會讀，所以只能是純資料，不能引用 `.vue` 或 `vue` 等只有網站才有的套件。
 

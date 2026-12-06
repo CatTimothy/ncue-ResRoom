@@ -1,6 +1,6 @@
 // 活動剪影的靜態頁面，對應 web/src/extensions/photos 的畫面
 import { parseAlbum, rocDateText, rocShortDate, wasEdited } from '../../../web/src/shared/format.js';
-import { getLimits } from '../../lib/limits.js';
+import { extensionSettingsOf } from '../state.js';
 import { emptyStatus, HOME_CRUMB, html, latest, listMeta, page, raw } from '../../static-site/template.js';
 
 
@@ -45,7 +45,7 @@ const photoGrid = (photos, u) => html`
     </li>`)}
   </ul>`;
 
-/** sectionPhotos：每本相簿先顯示的張數（limits.albumSectionPhotos），和 AlbumSection.vue 一致 */
+/** sectionPhotos：每本相簿先顯示的張數（擴充功能設定的 albumSectionPhotos），和 AlbumSection.vue 一致 */
 const albumsPage = (albums, sectionPhotos) => page('/photos', '活動剪影', (u) => html`
   <div class="page">
     <h1 class="stop">活動剪影</h1>
@@ -94,7 +94,7 @@ export default {
     for (const album of albums) {
       album.photos = photos.filter((photo) => photo.albumId === album.id).map((photo) => ({ ...photo, url: storage.displayUrlOf(photo) }));
     }
-    const { homeAlbums, albumSectionPhotos } = await getLimits(db);
+    const { homeAlbums, albumSectionPhotos } = await extensionSettingsOf(db, 'PHOTOS');
     return { albums, homeAlbums, albumSectionPhotos };
   },
 

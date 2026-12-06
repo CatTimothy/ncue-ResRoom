@@ -20,3 +20,10 @@ export async function isExtensionEnabled(db, key) {
   const row = await db.prepare('SELECT enabled FROM extensions WHERE key = $1').get(key);
   return row?.enabled ?? true;
 }
+
+/** 一個擴充功能的細項設定，已補上預設值；每次使用時讀取，修改後立刻生效 */
+export async function extensionSettingsOf(db, key) {
+  const extension = EXTENSIONS.find((item) => item.key === key);
+  const row = await db.prepare('SELECT settings FROM extensions WHERE key = $1').get(key);
+  return settingsOf(extension, row?.settings);
+}

@@ -1,5 +1,5 @@
 <script setup>
-import { LIMIT_GROUPS, LIMITS, UNLIMITED } from '../../shared/limits.js';
+import { DEFAULT_LIMITS, LIMIT_GROUPS, LIMITS, UNLIMITED } from '../../shared/limits.js';
 
 /** 整份網站設定，由 SiteSettings.vue 載入與儲存；這裡只編輯 form.limits */
 const form = defineModel({ type: Object, required: true });
@@ -13,11 +13,19 @@ const groups = LIMIT_GROUPS.map((group) => ({
 function setUnlimited(key, on) {
   form.value.limits[key] = on ? UNLIMITED : LIMITS[key].default;
 }
+
+/** 全部換回預設值；按「儲存」後才生效 */
+function resetDefaults() {
+  form.value.limits = { ...DEFAULT_LIMITS };
+}
 </script>
 
 <template>
   <div class="settings-group">
-    <small>每項都有允許的範圍，括號裡是預設值。儲存後立刻生效。</small>
+    <small>每項都有允許的範圍，括號裡是預設值。儲存後立刻生效。只屬於某項功能的數值（例如文件、分享上傳連結）在「擴充功能」各自的設定裡。</small>
+    <div>
+      <button type="button" class="button button--small button--quiet" @click="resetDefaults">全部回復預設值</button>
+    </div>
     <fieldset v-for="group in groups" :key="group.key" class="settings-group">
       <legend>{{ group.label }}</legend>
       <div class="field-row">

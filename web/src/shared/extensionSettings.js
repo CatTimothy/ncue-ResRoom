@@ -4,7 +4,9 @@
 const SETTING_TYPES = {
   toggle: (definition, value) => typeof value === 'boolean',
   select: (definition, value) => typeof value === 'string' && Object.hasOwn(definition.options ?? {}, value),
-  number: (definition, value) => Number.isInteger(value) && value >= definition.min && value <= definition.max,
+  // unlimited: true 的數值可以是 0，表示不限
+  number: (definition, value) => Number.isInteger(value)
+    && ((definition.unlimited && value === 0) || (value >= definition.min && value <= definition.max)),
 };
 
 export const isValidSetting = (definition, value) => Boolean(SETTING_TYPES[definition.type]?.(definition, value));
@@ -18,9 +20,33 @@ export const validSettings = (meta, values) => Object.fromEntries(Object.entries
   return definition && isValidSetting(definition, value);
 }));
 
-/** 每項設定的值：只採用有定義、值正確的，其他用預設值 */
-export const settingsOf = (meta, values) => Object.fromEntries(Object.entries(meta.settings)
-  .map(([name, definition]) => [name, isValidSetting(definition, values?.[name]) ? values[name] : definition.default]));
+/** 每項設定的值：只採用有定義、值正確的，其他用預設值。標示 atMost 的數值不會超過另一項（例如預設天數不超過天數上限） */
+export function settingsOf(meta, values) {
+  const settings = Object.fromEntries(Object.entries(meta.settings)
+    .map(([name, definition]) => [name, isValidSetting(definition, values?.[name]) ? values[name] : definition.default]));
+  for (const [name, { atMost }] of Object.entries(meta.settings)) {
+    if (atMost) settings[name] = Math.min(settings[name], settings[atMost]);
+  }
+  return settings;
+}
+
+/** 數值的範圍說明，例如「1 到 365 天，0 表示不限」 */
+export const settingRange = ({ min, max, unit = '', unlimited = false }) => `${min} 到 ${max}${unit ? ` ${unit}` : ''}${unlimited ? '，0 表示不限' : ''}`;
+
+/** 全部設定（已合併要儲存的修改）的第一個問題；沒有問題時回傳 null */
+export function settingsError(meta, values) {
+  for (const [name, definition] of Object.entries(meta.settings)) {
+    if (!isValidSetting(definition, values[name])) {
+      return definition.type === 'number' ? `「${definition.label}」須為 ${settingRange(definition)}` : `「${definition.label}」的值不正確`;
+    }
+    const { atMost } = definition;
+    if (atMost && values[name] > values[atMost]) {
+      const limit = meta.settings[atMost];
+      return `「${definition.label}」不可大於「${limit.label}」${values[atMost]}${limit.unit ? ` ${limit.unit}` : ''}`;
+    }
+  }
+  return null;
+}
 
 /**
  * 標示 attribute: true 的設定寫成 <html> 的屬性 [[名稱, 值]]，例如 ['data-documents-preview-height', 'tall']，樣式可以依設定調整。
@@ -66,6 +92,7 @@ export function metaProblems(meta) {
     }
     if (typeof definition.label !== 'string' || typeof definition.description !== 'string') problems.push(`settings.${name} 缺少 label 或 description`);
     if (!isValidSetting(definition, definition.default)) problems.push(`settings.${name} 的 default 不正確`);
+    if (definition.atMost !== undefined && meta.settings[definition.atMost]?.type !== 'number') problems.push(`settings.${name} 的 atMost 要是另一項數值設定的名稱`);
   }
   return problems;
 }

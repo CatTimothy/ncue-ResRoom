@@ -12,6 +12,13 @@ import { normalizePermissions } from '../lib/permissions.js';
 import { PLACEHOLDER } from './format.js';
 import { readSite } from './read.js';
 
+/** 舊版存在網站設定 limits 裡、現在屬於擴充功能設定的數值（和 src/db/schema.sql 的升級一致） */
+const LEGACY_LIMITS = {
+  ANNOUNCEMENTS: ['homeAnnouncements'],
+  PHOTOS: ['homeAlbums', 'albumSectionPhotos', 'linkMaxDays', 'linkDefaultDays', 'linkMaxUploads', 'linkDefaultUploads', 'linkMaxFileMb'],
+  DOCUMENTS: ['documentMaxMb'],
+};
+
 const DEFAULT_NAVIGATION = { utility: [{ service: 'HOME' }], main: [{ service: 'ANNOUNCEMENTS' }, { service: 'PHOTOS' }] };
 
 /** 資料裡寫的 id 沒重複就沿用（網址不變），其餘的接在後面編號 */
@@ -151,6 +158,11 @@ export async function importSite({ db, storage, source, canManageUsers = false }
     if (has('config')) {
       const { images = {}, ...settings } = site.config ?? {};
       const config = { ...snakeizeKeys(settings), id: true };
+      // 擴充功能的數值不留在網站設定（見 LEGACY_LIMITS，匯入擴充功能時移過去）
+      if (isObject(config.limits)) {
+        const legacyNames = new Set(Object.values(LEGACY_LIMITS).flat());
+        config.limits = Object.fromEntries(Object.entries(config.limits).filter(([name]) => !legacyNames.has(name)));
+      }
       for (const [field, name] of Object.entries(images)) {
         Object.assign(config, snakeizeKeys({ [field]: await contentImage(`branding/${name}`) }));
       }
@@ -166,13 +178,16 @@ export async function importSite({ db, storage, source, canManageUsers = false }
     }
 
     if (has('extensions')) {
-      // 只保留這個網站有的擴充功能；值是 { enabled, settings }，舊版的檔案可能只有 true、false（細項設定只留下定義過、值正確的）
+      // 只保留這個網站有的擴充功能；值是 { enabled, settings }，舊版的檔案可能只有 true、false（細項設定只留下定義過、值正確的）。
+      // 舊版的檔案把擴充功能的數值存在網站設定的 limits，有匯入網站設定時一起移過來，擴充功能自己的設定優先
       const states = isObject(site.extensions) ? site.extensions : {};
+      const legacy = has('config') && isObject(site.config?.limits) ? site.config.limits : {};
       tables.extensions = EXTENSIONS.flatMap((extension) => {
         const state = states[extension.key];
-        const enabled = typeof state === 'boolean' ? state : state?.enabled;
+        const fromLimits = Object.fromEntries((LEGACY_LIMITS[extension.key] ?? []).filter((name) => name in legacy).map((name) => [name, legacy[name]]));
+        const enabled = typeof state === 'boolean' ? state : state?.enabled ?? (Object.keys(fromLimits).length ? true : undefined);
         if (typeof enabled !== 'boolean') return [];
-        return [{ key: extension.key, enabled, settings: validSettings(extension, state.settings) }];
+        return [{ key: extension.key, enabled, settings: validSettings(extension, { ...fromLimits, ...state?.settings }) }];
       });
     }
     if (has('visits')) tables.daily_visits = site.visits;

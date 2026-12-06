@@ -5,7 +5,6 @@ import { canAnimate } from './lib/motion.js';
 import { BUILT_IN_PAGES } from './shared/navigation.js';
 import { focusMain, setTitle } from './lib/page.js';
 import { isExtensionEnabled } from './lib/siteConfig.js';
-import Extensions from './views/Extensions.vue';
 import Home from './views/Home.vue';
 import NotFound from './views/NotFound.vue';
 import Pages from './views/Pages.vue';
@@ -31,7 +30,8 @@ export const router = createRouter({
       meta: { title: '' },
     },
     { path: '/settings', component: SiteSettings, children: settingsRoutes },
-    { path: '/extensions', component: Extensions, meta: { title: '擴充功能' } },
+    // 擴充功能的管理移到網站設定裡，舊的網址轉過去
+    { path: '/extensions', redirect: '/settings/extensions' },
     // 登入是頁首開啟的視窗；舊的 /login 連結回到原本的頁面並開啟視窗
     { path: '/login', redirect: (to) => ({ path: safeRedirect(to.query.redirect), query: { login: '1' } }) },
     // 放在第一層的頁面，例如 /about、/test；上面的網站功能優先

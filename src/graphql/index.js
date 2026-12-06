@@ -68,6 +68,8 @@ export function createGraphQLHandler({ db, storage, sessions, production, allowe
     context: ({ request }) => sessions.current(request.headers.get('cookie')),
     cors: allowedOrigins.length ? { origin: allowedOrigins, credentials: true } : false,
     graphiql: !production,
+    // 大小上限由 src/http/request-guard.js 把關（有帳號的人上傳照片不限大小）；yoga 預設的 25 MB 會擋掉大型 RAW 檔
+    maxRequestBodySize: false,
     plugins: [contentChangePlugin(onContentChange)],
     logging: 'warn',
   });

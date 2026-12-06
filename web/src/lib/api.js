@@ -49,7 +49,9 @@ async function send(init) {
     throw new Error('無法連線到伺服器，請檢查網路後再試一次。');
   }
   if (response.status === 401) throw sessionExpired();
-  if (response.status === 413) throw new Error('內容太大，請縮短後再試一次。');
+  if (response.status === 413) {
+    throw new Error(init.body instanceof FormData ? '檔案太大，超過網站設定的上傳大小上限。' : '內容太大，請縮短後再試一次。');
+  }
   if (response.status === 403) throw new Error('沒有權限，或上傳連結已失效、過期或已達上限。');
   if (!response.ok) throw new Error(`伺服器發生錯誤（${response.status}），請稍後再試一次。`);
   const { data, errors } = await response.json();

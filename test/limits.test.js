@@ -9,46 +9,83 @@ import { app, CONFIG, gql, login, newAlbum, upload, uploadJson, UPLOAD_DOCUMENT,
 const LIMITS_QUERY = `{ siteConfig { limits { ${LIMIT_KEYS.join(' ')} } } }`;
 const readLimits = async () => (await gql(LIMITS_QUERY, {}, {})).data.siteConfig.limits;
 const setLimits = (limits) => app.db.prepare('UPDATE site_config SET limits = $1').run(JSON.stringify(limits));
-const SAVE_LIMITS = 'mutation ($input: SiteConfigInput!) { saveSiteConfig(input: $input) { limits { displayMaxSide linkMaxDays sessionDays } } }';
+const SAVE_LIMITS = 'mutation ($input: SiteConfigInput!) { saveSiteConfig(input: $input) { limits { displayMaxSide uploadMaxMb sessionDays } } }';
+/** 直接寫入擴充功能的設定；{} 回到預設值 */
+const setSettings = (key, settings) => app.db.prepare(`
+  INSERT INTO extensions (key, enabled, settings) VALUES ($1, true, $2::jsonb) ON CONFLICT (key) DO UPDATE SET settings = EXCLUDED.settings
+`).run(key, JSON.stringify(settings));
+const SAVE_SETTINGS = 'mutation ($key: String!, $settings: String!) { setExtensionSettings(key: $key, settings: $settings) { settings } }';
 
 const inputWith = (limits) => ({ ...CONFIG, limits });
 
 test('limits fall back to defaults and report errors as "不可小於" or "不可大於" with the real numbers', () => {
   assert.deepEqual(normalizeLimits({}), DEFAULT_LIMITS);
   assert.deepEqual(normalizeLimits({ displayMaxSide: 'big', sessionDays: 0 }), DEFAULT_LIMITS);
-  assert.equal(normalizeLimits({ linkMaxDays: 30, linkDefaultDays: 60 }).linkDefaultDays, 30);
+  // 擴充功能的數值不在網站限制裡
+  assert.equal('documentMaxMb' in normalizeLimits({ documentMaxMb: 5 }), false);
 
   assert.equal(limitsError(DEFAULT_LIMITS), null);
-  assert.equal(limitsError({ ...DEFAULT_LIMITS, documentMaxMb: 501 }), '「每份文件的大小上限」不可大於 500 MB');
+  assert.equal(DEFAULT_LIMITS.uploadMaxMb, 1024);
+  assert.equal(limitsError({ ...DEFAULT_LIMITS, uploadMaxMb: 10241 }), '「每個檔案的大小上限」不可大於 10240 MB');
   assert.equal(limitsError({ ...DEFAULT_LIMITS, sessionDays: 0 }), '「登入有效天數」不可小於 1 天');
-  assert.equal(limitsError({ ...DEFAULT_LIMITS, homeAlbums: 1.5 }), '「首頁顯示的相簿數」須為整數');
-  assert.equal(limitsError({ ...DEFAULT_LIMITS, linkMaxDays: 30, linkDefaultDays: 31 }), '「預設有效天數」不可大於有效天數上限 30 天');
+  assert.equal(limitsError({ ...DEFAULT_LIMITS, displayQuality: 50.5 }), '「網頁顯示版的畫質」須為整數');
   // 大小上限可以設成 0（不限），其他項目不行
-  assert.equal(limitsError({ ...DEFAULT_LIMITS, documentMaxMb: 0, linkMaxFileMb: 0 }), null);
-  assert.equal(normalizeLimits({ documentMaxMb: 0 }).documentMaxMb, 0);
-  assert.equal(limitsError({ ...DEFAULT_LIMITS, homeAlbums: 0 }), '「首頁顯示的相簿數」不可小於 1 本');
+  assert.equal(limitsError({ ...DEFAULT_LIMITS, uploadMaxMb: 0 }), null);
+  assert.equal(normalizeLimits({ uploadMaxMb: 0 }).uploadMaxMb, 0);
+  assert.equal(limitsError({ ...DEFAULT_LIMITS, sessionDays: 0.5 }), '「登入有效天數」須為整數');
 });
 
 test('site settings save the limits; only the given ones change', async () => {
   try {
     assert.deepEqual(await readLimits(), DEFAULT_LIMITS);
-    const saved = await gql(SAVE_LIMITS, { input: inputWith({ linkMaxDays: 400 }) });
-    assert.equal(saved.errors[0].message, '「有效天數上限」不可大於 365 天');
+    const saved = await gql(SAVE_LIMITS, { input: inputWith({ sessionDays: 400 }) });
+    assert.equal(saved.errors[0].message, '「登入有效天數」不可大於 90 天');
 
-    const ok = (await gql(SAVE_LIMITS, { input: inputWith({ linkMaxDays: 60, sessionDays: 30 }) })).data.saveSiteConfig.limits;
-    assert.deepEqual(ok, { displayMaxSide: 1600, linkMaxDays: 60, sessionDays: 30 });
+    const ok = (await gql(SAVE_LIMITS, { input: inputWith({ uploadMaxMb: 60, sessionDays: 30 }) })).data.saveSiteConfig.limits;
+    assert.deepEqual(ok, { displayMaxSide: 1600, uploadMaxMb: 60, sessionDays: 30 });
     // 沒有提供 limits 時維持原狀
-    assert.equal((await gql(SAVE_LIMITS, { input: inputWith(undefined) })).data.saveSiteConfig.limits.linkMaxDays, 60);
+    assert.equal((await gql(SAVE_LIMITS, { input: inputWith(undefined) })).data.saveSiteConfig.limits.uploadMaxMb, 60);
   } finally {
     await setLimits({});
   }
 });
 
-test('photo, upload link, document and login limits come from the site settings', async () => {
+test('extension number settings check their range, "不限" and the limits between them', async () => {
+  try {
+    const save = async (key, settings) => gql(SAVE_SETTINGS, { key, settings: JSON.stringify(settings) });
+    assert.equal((await save('PHOTOS', { linkMaxDays: 400 })).errors[0].message, '「上傳連結的有效天數上限」須為 1 到 365 天');
+    assert.equal((await save('PHOTOS', { homeAlbums: 0 })).errors[0].message, '「首頁顯示的相簿數」須為 1 到 24 本');
+    assert.equal((await save('PHOTOS', { linkMaxDays: 30, linkDefaultDays: 31 })).errors[0].message, '「上傳連結的預設有效天數」不可大於「上傳連結的有效天數上限」30 天');
+    // 降低上限時，已存的預設值也要跟著檢查
+    assert.equal((await save('PHOTOS', { linkDefaultDays: 20 })).errors, undefined);
+    assert.equal((await save('PHOTOS', { linkMaxDays: 10 })).errors[0].message, '「上傳連結的預設有效天數」不可大於「上傳連結的有效天數上限」10 天');
+    // 0 表示不限，只有標示 unlimited 的可以
+    assert.equal((await save('DOCUMENTS', { documentMaxMb: 0 })).errors, undefined);
+  } finally {
+    await setSettings('PHOTOS', {});
+    await setSettings('DOCUMENTS', {});
+  }
+});
+
+test('logged-in uploads are limited by uploadMaxMb', async () => {
+  const album = await newAlbum('上傳上限');
+  try {
+    await setLimits({ uploadMaxMb: 1 });
+    const res = await upload(UPLOAD_PHOTO, { alt: 'x', albumId: album.id }, Buffer.alloc(2 * 1024 * 1024 + 1), 'huge.jpg');
+    assert.equal(res.status, 413);
+  } finally {
+    await setLimits({});
+    await gql('mutation ($id: ID!) { deleteAlbum(id: $id) }', { id: album.id });
+  }
+});
+
+test('photo, upload link, document and login limits come from the site and extension settings', async () => {
   const album = await newAlbum('數值設定');
   const big = await sharp({ create: { width: 800, height: 400, channels: 3, background: '#123456' } }).png().toBuffer();
   try {
-    await setLimits({ displayMaxSide: 320, linkMaxDays: 30, linkDefaultDays: 3, linkDefaultUploads: 5, linkMaxFileMb: 1, documentMaxMb: 1, sessionDays: 2, loginMaxAttempts: 3, loginWindowMinutes: 2 });
+    await setLimits({ displayMaxSide: 320, sessionDays: 2, loginMaxAttempts: 3, loginWindowMinutes: 2 });
+    await setSettings('PHOTOS', { linkMaxDays: 30, linkDefaultDays: 3, linkDefaultUploads: 5, linkMaxFileMb: 1 });
+    await setSettings('DOCUMENTS', { documentMaxMb: 1 });
 
     const photo = (await uploadJson(UPLOAD_PHOTO, { alt: '大', albumId: album.id }, big, 'big.png')).data.uploadPhoto;
     const display = await sharp(Buffer.from(await (await fetch(app.base + photo.url)).arrayBuffer())).metadata();
@@ -84,7 +121,8 @@ test('photo, upload link, document and login limits come from the site settings'
     assert.equal(blocked.errors[0].message, '2 分鐘內嘗試超過 3 次，請 2 分鐘後再試');
 
     // 不限大小
-    await setLimits({ documentMaxMb: 0, linkMaxFileMb: 0 });
+    await setSettings('PHOTOS', { linkMaxFileMb: 0 });
+    await setSettings('DOCUMENTS', { documentMaxMb: 0 });
     const unlimited = await uploadJson(UPLOAD_DOCUMENT, { title: '大文件', category: null }, Buffer.alloc(1024 * 1024 + 1), 'big.pdf');
     assert.equal(unlimited.errors, undefined);
     await gql('mutation ($id: ID!) { deleteDocument(id: $id) }', { id: unlimited.data.uploadDocument.id });
@@ -92,6 +130,8 @@ test('photo, upload link, document and login limits come from the site settings'
     assert.equal(unlimitedLink.errors, undefined);
   } finally {
     await setLimits({});
+    await setSettings('PHOTOS', {});
+    await setSettings('DOCUMENTS', {});
     await gql('mutation ($id: ID!) { deleteAlbum(id: $id) }', { id: album.id });
     await signIn();
   }

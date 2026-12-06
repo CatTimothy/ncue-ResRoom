@@ -1,11 +1,15 @@
 <script setup>
-import { siteLimits } from '../../lib/siteConfig.js';
+import { computed } from 'vue';
+import { extensionSettings } from '../../lib/siteConfig.js';
 import { fetchAlbums } from '../../lib/api.js';
 import ListStatus from '../../components/ListStatus.vue';
 import { usePagedList } from '../../composables/usePagedList.js';
 import AlbumList from './AlbumList.vue';
 
-const albums = usePagedList(() => `home:albums:${siteLimits.value.homeAlbums}`, fetchAlbums, () => siteLimits.value.homeAlbums);
+/** 擴充功能的設定（meta.js 的 settings） */
+const settings = computed(() => extensionSettings('PHOTOS'));
+
+const albums = usePagedList(() => `home:albums:${settings.value.homeAlbums}`, fetchAlbums, () => settings.value.homeAlbums);
 </script>
 
 <template>

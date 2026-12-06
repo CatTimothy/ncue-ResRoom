@@ -1,6 +1,7 @@
 // 網站設定的子頁面，依畫面上的順序。新增一類設定時，加一個元件並列在這裡，選單與網址會自動出現
 import CrawlersSection from './CrawlersSection.vue';
 import DataSection from './DataSection.vue';
+import ExtensionsSection from './ExtensionsSection.vue';
 import FooterSection from './FooterSection.vue';
 import GeneralSection from './GeneralSection.vue';
 import HomeSection from './HomeSection.vue';
@@ -15,7 +16,8 @@ const SECTIONS = [
   { path: 'footer', label: '頁尾', component: FooterSection },
   { path: 'theme', label: '主題', component: ThemeSection },
   { path: 'photos', label: '照片', component: PhotosSection },
-  { path: 'limits', label: '數值', component: LimitsSection },
+  { path: 'limits', label: '網站限制', component: LimitsSection },
+  { path: 'extensions', label: '擴充功能', component: ExtensionsSection, standalone: true },
   { path: 'crawlers', label: '搜尋引擎與 AI', component: CrawlersSection },
   { path: 'data', label: '網站資料', component: DataSection, standalone: true },
 ];

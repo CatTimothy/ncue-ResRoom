@@ -9,6 +9,15 @@ export default {
   permissions: { MANAGE_ANNOUNCEMENTS: '公告' },
   // RSS（/announcements/rss.xml）的內容在 src/extensions/announcements/static.js 的 feed
   settings: {
+    homeAnnouncements: {
+      type: 'number',
+      label: '首頁顯示的公告數',
+      description: '',
+      unit: '則',
+      default: 5,
+      min: 1,
+      max: 20,
+    },
     rss: {
       type: 'toggle',
       label: '提供 RSS',
@@ -18,7 +27,8 @@ export default {
     rssLimit: {
       type: 'number',
       label: 'RSS 的公告數量',
-      description: '列出最新的幾則公告，1 到 100。',
+      description: '列出最新的幾則公告。',
+      unit: '則',
       default: 20,
       min: 1,
       max: 100,
