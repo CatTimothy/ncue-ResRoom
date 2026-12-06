@@ -202,7 +202,7 @@ export const deleteAlbum = deleter('deleteAlbum', '相簿已刪除');
 // 照片
 export const fetchPhotos = (albumId, limit, offset = 0) => query(
   `query ($albumId: ID!, $limit: Int, $offset: Int) {
-    photos(albumId: $albumId, limit: $limit, offset: $offset) { id albumId url originalUrl alt }
+    photos(albumId: $albumId, limit: $limit, offset: $offset) { id albumId url originalUrl alt filename }
   }`,
   { albumId, limit, offset },
 );
@@ -249,6 +249,28 @@ export const updatePhoto = ({ id, alt, albumId }) => mutate(
 );
 
 export const deletePhoto = deleter('deletePhoto', '照片已刪除');
+
+/** 調整順序：放在 afterId 那張後面，afterId 是 null 時放到最前面 */
+export const movePhoto = (id, afterId) => mutate(
+  'mutation ($id: ID!, $afterId: ID) { movePhoto(id: $id, afterId: $afterId) }',
+  { id, afterId },
+  '順序已調整',
+);
+
+// 批次處理（src/extensions/photos/photos.js）
+export const deletePhotos = (ids) => mutate('mutation ($ids: [ID!]!) { deletePhotos(ids: $ids) }', { ids }, `已刪除 ${ids.length} 張照片`);
+export const movePhotos = (ids, albumId) => mutate(
+  'mutation ($ids: [ID!]!, $albumId: ID!) { movePhotos(ids: $ids, albumId: $albumId) }',
+  { ids, albumId },
+  `已移動 ${ids.length} 張照片`,
+);
+export const setPhotosAlt = (ids, { alt = null, fromFilename = false }) => mutate(
+  'mutation ($ids: [ID!]!, $alt: String, $fromFilename: Boolean) { setPhotosAlt(ids: $ids, alt: $alt, fromFilename: $fromFilename) }',
+  { ids, alt, fromFilename },
+  `已修改 ${ids.length} 張照片的說明`,
+);
+/** 選取的照片原始檔打包成 ZIP 的下載網址（src/http/photo-zip.js） */
+export const photoZipUrl = (ids) => `/files/photos.zip?ids=${ids.join(',')}`;
 
 // 分享上傳連結：讓沒有帳號的人上傳照片到相簿（src/extensions/photos/upload-links.js）
 const UPLOAD_LINK_FIELDS = 'id albumId createdBy createdAt expiresAt maxUploads uploadCount';

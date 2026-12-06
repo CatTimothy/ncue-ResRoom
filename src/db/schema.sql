@@ -290,8 +290,17 @@ BEGIN
   END IF;
 END $$;
 
+-- 相簿裡照片的順序：position 大的在前面。新的照片取下一個序號，排在最前面；管理者可以拖曳調整（src/extensions/photos/photos.js 的 movePhoto）。
+-- 舊版的照片沿用 id 的順序
+CREATE SEQUENCE IF NOT EXISTS photos_position_seq;
+ALTER TABLE photos ADD COLUMN IF NOT EXISTS position BIGINT;
+UPDATE photos SET position = id WHERE position IS NULL;
+SELECT setval('photos_position_seq', GREATEST((SELECT max(position) FROM photos), (SELECT last_value FROM photos_position_seq), 1));
+ALTER TABLE photos ALTER COLUMN position SET DEFAULT nextval('photos_position_seq'), ALTER COLUMN position SET NOT NULL;
+
 DROP INDEX IF EXISTS photos_album_id_idx;
-CREATE INDEX IF NOT EXISTS photos_album_id_id_idx ON photos (album_id, id DESC);
+DROP INDEX IF EXISTS photos_album_id_id_idx;
+CREATE INDEX IF NOT EXISTS photos_album_id_position_idx ON photos (album_id, position DESC, id DESC);
 CREATE INDEX IF NOT EXISTS announcements_published_at_idx ON announcements (published_at DESC, id DESC);
 CREATE INDEX IF NOT EXISTS albums_event_date_idx ON albums (event_date DESC, id DESC);
 

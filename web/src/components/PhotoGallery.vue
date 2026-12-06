@@ -1,9 +1,11 @@
 <script setup>
-import { computed, nextTick, ref, useTemplateRef } from 'vue';
-import { can, deletePhoto, updatePhoto } from '../lib/api.js';
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
+import { can, deletePhoto, deletePhotos, movePhoto, photoZipUrl, updatePhoto } from '../lib/api.js';
 import { useDropdown } from '../composables/useDropdown.js';
 import { canAnimate } from '../lib/motion.js';
 import { confirmDelete } from '../lib/page.js';
+import { PHOTO_VIEWS, photoView } from '../lib/photoView.js';
+import PhotoBatchDialog from './PhotoBatchDialog.vue';
 import PhotoCaption from './PhotoCaption.vue';
 import PhotoEditor from './PhotoEditor.vue';
 
@@ -20,6 +22,7 @@ const grid = useTemplateRef('grid');
 const dialog = useTemplateRef('dialog');
 const image = useTemplateRef('image');
 const editor = useTemplateRef('editor');
+const batchDialog = useTemplateRef('batchDialog');
 const caption = useTemplateRef('caption');
 const index = ref(0);
 const { open: downloadMenuOpen, toggle: toggleDownloadMenu, close: closeDownloadMenu } = useDropdown('downloadMenu');
@@ -103,19 +106,160 @@ function onKeydown(event) {
 }
 
 const remove = (photo) => confirmDelete(`確定要刪除照片「${photo.alt}」嗎？`, () => deletePhoto(photo.id));
+
+// ---- 顯示方式：相簿的照片可以切換大圖、小圖、列表（lib/photoView.js）；文章內文的照片固定 ----
+const view = computed(() => (props.albumId ? photoView.value : 'large'));
+const setView = (key) => { photoView.value = key; };
+
+// ---- 批次處理：管理者按「選取」後點照片是勾選，不會放大 ----
+const selecting = ref(false);
+const selected = ref([]); // 照片 id，依點選的順序
+const isSelected = (photo) => selected.value.includes(photo.id);
+
+function toggleSelecting() {
+  selecting.value = !selecting.value;
+  selected.value = [];
+}
+
+function toggleSelected(photo) {
+  selected.value = isSelected(photo) ? selected.value.filter((id) => id !== photo.id) : [...selected.value, photo.id];
+}
+
+const allSelected = computed(() => props.photos.length > 0 && props.photos.every(isSelected));
+function toggleAll() {
+  selected.value = allSelected.value ? [] : props.photos.map((photo) => photo.id);
+}
+
+// 照片清單更新後（例如刪除、移走）拿掉已經不在的
+watch(() => props.photos, (photos) => {
+  selected.value = selected.value.filter((id) => photos.some((photo) => photo.id === id));
+});
+
+function onPhotoClick(photo, position) {
+  if (selecting.value) toggleSelected(photo);
+  else open(position);
+}
+
+const removeSelected = () => confirmDelete(
+  `確定要刪除選取的 ${selected.value.length} 張照片嗎？`,
+  () => deletePhotos(selected.value),
+  () => { selected.value = []; },
+);
+
+// ---- 調整順序：拖曳照片，或用「往前」「往後」按鈕（鍵盤也能操作） ----
+const moving = ref(false);
+const dragFrom = ref(null);
+const dropTarget = ref(null);
+
+/** 把第 from 張移到第 to 張的位置 */
+async function reorder(from, to) {
+  if (moving.value || from === to || to < 0 || to >= props.photos.length) return;
+  const photo = props.photos[from];
+  // 往後移時放在原本第 to 張的後面；往前移時放在第 to - 1 張的後面（移到第一張時是 null）
+  const afterId = to > from ? props.photos[to].id : (props.photos[to - 1]?.id ?? null);
+  moving.value = true;
+  try {
+    await movePhoto(photo.id, afterId);
+  } catch (error) {
+    window.alert(error.message);
+  } finally {
+    moving.value = false;
+  }
+}
+
+const canDrag = computed(() => manageable.value && !selecting.value && !moving.value);
+
+function onDragStart(event, position) {
+  dragFrom.value = position;
+  event.dataTransfer.effectAllowed = 'move';
+  event.dataTransfer.setData('text/plain', props.photos[position].id);
+}
+
+function onDragOver(event, position) {
+  if (dragFrom.value === null) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = 'move';
+  dropTarget.value = position;
+}
+
+function onDrop(position) {
+  const from = dragFrom.value;
+  onDragEnd();
+  if (from !== null) reorder(from, position);
+}
+
+function onDragEnd() {
+  dragFrom.value = null;
+  dropTarget.value = null;
+}
 </script>
 
 <template>
-  <div v-if="manageable" class="admin-bar">
-    <button type="button" class="button button--small" @click="editor.open()">新增照片</button>
+  <div v-if="albumId && (manageable || photos.length)" class="photo-toolbar">
+    <div v-if="photos.length" class="photo-views" role="group" aria-label="照片的顯示方式">
+      <button
+        v-for="option in PHOTO_VIEWS"
+        :key="option.key"
+        type="button"
+        class="button button--small button--quiet"
+        :aria-pressed="view === option.key"
+        @click="setView(option.key)"
+      >
+        {{ option.label }}
+      </button>
+    </div>
+    <div v-if="manageable" class="row-actions">
+      <button v-if="photos.length" type="button" class="button button--small button--quiet" :aria-pressed="selecting" @click="toggleSelecting">
+        {{ selecting ? '結束選取' : '選取' }}
+      </button>
+      <button type="button" class="button button--small" @click="editor.open()">新增照片</button>
+    </div>
   </div>
 
-  <ul v-if="photos.length" ref="grid" class="photo-grid">
-    <li v-for="(photo, position) in photos" :key="photo.id">
-      <button type="button" class="photo-grid__open" :aria-label="`放大照片：${photo.alt}`" @click="open(position)">
-        <img :src="photo.url" :alt="photo.alt" loading="lazy" decoding="async" />
+  <div v-if="selecting" class="photo-batch" role="region" aria-label="批次處理選取的照片">
+    <span role="status">已選取 {{ selected.length }} 張</span>
+    <button type="button" class="button button--small button--quiet" @click="toggleAll">{{ allSelected ? '取消全選' : '全選' }}</button>
+    <a
+      class="button button--small button--quiet"
+      :class="{ 'is-disabled': !selected.length }"
+      :href="selected.length ? photoZipUrl(selected) : undefined"
+      :aria-disabled="!selected.length"
+      download
+    >下載</a>
+    <button type="button" class="button button--small button--quiet" :disabled="!selected.length" @click="batchDialog.open('alt', selected)">改說明</button>
+    <button type="button" class="button button--small button--quiet" :disabled="!selected.length" @click="batchDialog.open('move', selected)">移到相簿</button>
+    <button type="button" class="button button--small" :disabled="!selected.length" @click="removeSelected">刪除</button>
+  </div>
+
+  <ul v-if="photos.length" ref="grid" class="photo-grid" :class="`photo-grid--${view}`" :aria-busy="moving">
+    <li
+      v-for="(photo, position) in photos"
+      :key="photo.id"
+      :class="{ 'is-selected': selecting && isSelected(photo), 'is-drop-target': dropTarget === position && dragFrom !== position }"
+      :draggable="canDrag"
+      @dragstart="onDragStart($event, position)"
+      @dragover="onDragOver($event, position)"
+      @drop.prevent="onDrop(position)"
+      @dragend="onDragEnd"
+    >
+      <button
+        type="button"
+        class="photo-grid__open"
+        :class="{ 'photo-grid__open--select': selecting }"
+        :aria-label="selecting ? `選取照片：${photo.alt}` : `放大照片：${photo.alt}`"
+        :aria-pressed="selecting ? isSelected(photo) : undefined"
+        @click="onPhotoClick(photo, position)"
+      >
+        <img :src="photo.url" :alt="photo.alt" loading="lazy" decoding="async" draggable="false" />
       </button>
-      <div v-if="manageable" class="photo-actions">
+      <span v-if="selecting" class="photo-grid__check" aria-hidden="true">{{ isSelected(photo) ? '✓' : '' }}</span>
+      <div v-if="view === 'list'" class="photo-grid__info">
+        <span>{{ photo.alt }}</span>
+        <small v-if="photo.filename">{{ photo.filename }}</small>
+      </div>
+      <div v-if="manageable && !selecting" class="photo-actions">
+        <button type="button" class="button button--small" :disabled="moving || position === 0" :aria-label="`往前移：${photo.alt}`" @click="reorder(position, position - 1)">往前</button>
+        <button type="button" class="button button--small" :disabled="moving || position === photos.length - 1" :aria-label="`往後移：${photo.alt}`" @click="reorder(position, position + 1)">往後</button>
         <button type="button" class="button button--small" :aria-label="`編輯照片：${photo.alt}`" @click="editor.open(photo)">編輯</button>
         <button type="button" class="button button--small" :aria-label="`刪除照片：${photo.alt}`" @click="remove(photo)">刪除</button>
       </div>
@@ -160,4 +304,5 @@ const remove = (photo) => confirmDelete(`確定要刪除照片「${photo.alt}」
   </dialog>
 
   <PhotoEditor v-if="manageable" ref="editor" :album-id="albumId" />
+  <PhotoBatchDialog v-if="manageable" ref="batchDialog" :album-id="albumId" @done="selected = []" />
 </template>

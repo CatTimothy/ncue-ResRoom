@@ -109,7 +109,7 @@ export async function exportSiteFiles({ db, storage, parts = DEFAULT_PARTS }) {
   for (const album of [...tables.albums ?? []].sort((a, b) => a.id - b.id)) {
     const folder = unique(`albums/${album.event_date} ${safeName(album.name, 'album')}`);
     const photos = [];
-    for (const photo of tables.photos.filter((p) => p.album_id === album.id).sort((a, b) => a.id - b.id)) {
+    for (const photo of tables.photos.filter((p) => p.album_id === album.id).sort((a, b) => a.position - b.position || a.id - b.id)) {
       const path = unique(`${folder}/${photoFileName(photo)}`);
       photos.push({ file: path.slice(folder.length + 1), alt: photo.alt });
       await addFile(path, photo.stored_name);

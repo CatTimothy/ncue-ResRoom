@@ -37,7 +37,7 @@ export const albumsTypeDefs = /* GraphQL */ `
 const ALBUM_FIELDS = `
   a.*,
   (SELECT count(*)::int FROM photos p WHERE p.album_id = a.id) AS photo_count,
-  (SELECT p.stored_name FROM photos p WHERE p.album_id = a.id ORDER BY p.id DESC LIMIT 1) AS cover_stored_name
+  (SELECT p.stored_name FROM photos p WHERE p.album_id = a.id ORDER BY p.position DESC, p.id DESC LIMIT 1) AS cover_stored_name
 `;
 
 export function createAlbumsResolvers({ db, storage }) {

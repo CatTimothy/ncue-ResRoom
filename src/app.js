@@ -3,6 +3,7 @@ import { openDb } from './db/index.js';
 import { createGraphQLHandler } from './graphql/index.js';
 import { createFileHandler, fileFromPath } from './http/files.js';
 import { createNoscriptPages } from './http/noscript.js';
+import { createPhotoZipHandler, PHOTO_ZIP_PATH } from './http/photo-zip.js';
 import { createSeoHandler } from './http/seo.js';
 import { createRequestGuard } from './http/request-guard.js';
 import { createSiteDataHandler, SITE_DATA_PATH } from './http/site-data.js';
@@ -23,6 +24,7 @@ export async function createApp({ databaseUrl, dataDir, publicDir = null, produc
 
   const graphql = createGraphQLHandler({ db, storage, sessions, production, allowedOrigins, onContentChange });
   const serveFile = createFileHandler({ db, storage });
+  const servePhotoZip = createPhotoZipHandler({ db, storage, sessions });
   const checkRequest = createRequestGuard({ db, sessions, allowedOrigins });
   const siteData = createSiteDataHandler({ db, storage, sessions, allowedOrigins, onContentChange });
   const staticSite = createStaticSiteHandler({ db, storage, sessions, publicDir });
@@ -35,6 +37,7 @@ export async function createApp({ databaseUrl, dataDir, publicDir = null, produc
     if (pathname === SITE_DATA_PATH) return siteData(req, res);
     if (pathname === STATIC_SITE_PATH) return staticSite(req, res);
     if (req.method === 'GET' || req.method === 'HEAD') {
+      if (pathname === PHOTO_ZIP_PATH) return servePhotoZip(req, res, searchParams);
       const file = fileFromPath(pathname, searchParams);
       if (file) return serveFile(res, file);
       if (pathname === '/favicon.png' && await serveFile.favicon(res)) return undefined;

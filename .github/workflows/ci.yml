@@ -1,11 +1,8 @@
-# 測試與建置。也由 release.yml 呼叫。
+# 測試與建置。只在發布時由 release.yml 呼叫，平常的 push 與 pull request 不執行；開發時在本機執行 npm test。
 # 這裡會執行 npm 套件的程式，所以權杖只能讀取，也不能使用任何 secret
 name: CI
 
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_call:
 
 permissions:

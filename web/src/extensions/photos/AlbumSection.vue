@@ -1,12 +1,13 @@
 <script setup>
 import { extensionSettings } from '../../lib/siteConfig.js';
 import { computed, onBeforeUnmount, onMounted, ref, useId, useTemplateRef } from 'vue';
-import { deleteAlbum } from '../../lib/api.js';
+import { can, deleteAlbum } from '../../lib/api.js';
 import { albumPhotosKey, cache } from '../../lib/cache.js';
 import { albumDeleteQuestion } from '../../shared/format.js';
 import { confirmDelete } from '../../lib/page.js';
 import AlbumHeader from './AlbumHeader.vue';
 import AlbumPhotos from './AlbumPhotos.vue';
+import UploadLinksDialog from './UploadLinksDialog.vue';
 
 /** 擴充功能的設定（meta.js 的 settings） */
 const settings = computed(() => extensionSettings('PHOTOS'));
@@ -16,6 +17,7 @@ defineEmits(['edit']);
 
 const titleId = useId();
 const container = useTemplateRef('container');
+const uploadLinks = useTemplateRef('uploadLinks');
 
 // 接近畫面時才載入照片，開頁時不用一次送出每本相簿的請求。
 // 已有快取就直接顯示，回到頁面時內容長度不變，捲動位置才能還原
@@ -38,9 +40,19 @@ const remove = () => confirmDelete(albumDeleteQuestion(props.album), () => delet
 
 <template>
   <section class="album-section" :aria-labelledby="titleId">
-    <AlbumHeader :album="album" heading="h2" :heading-id="titleId" linked @edit="$emit('edit', album)" @remove="remove" />
+    <AlbumHeader
+      :album="album"
+      heading="h2"
+      :heading-id="titleId"
+      linked
+      shareable
+      @edit="$emit('edit', album)"
+      @remove="remove"
+      @share="uploadLinks.open()"
+    />
     <div ref="container" class="album-section__photos">
       <AlbumPhotos v-if="nearViewport" :album-id="album.id" :size="settings.albumSectionPhotos" />
     </div>
+    <UploadLinksDialog v-if="can('MANAGE_ALBUMS')" ref="uploadLinks" :album-id="album.id" />
   </section>
 </template>

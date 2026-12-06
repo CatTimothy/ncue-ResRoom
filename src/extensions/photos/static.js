@@ -90,7 +90,7 @@ export default {
     const albums = await db.prepare(`
       SELECT * FROM albums a WHERE NOT a.hidden AND EXISTS (SELECT 1 FROM photos p WHERE p.album_id = a.id) ORDER BY event_date DESC, id DESC
     `).all();
-    const photos = await db.prepare('SELECT * FROM photos WHERE album_id IS NOT NULL ORDER BY id DESC').all();
+    const photos = await db.prepare('SELECT * FROM photos WHERE album_id IS NOT NULL ORDER BY position DESC, id DESC').all();
     for (const album of albums) {
       album.photos = photos.filter((photo) => photo.albumId === album.id).map((photo) => ({ ...photo, url: storage.displayUrlOf(photo) }));
     }

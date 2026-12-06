@@ -1951,6 +1951,137 @@ h2 {
   }
 }
 
+/* 相簿照片上方：顯示方式（所有訪客），選取與新增照片（管理者） */
+.photo-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.photo-views {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.photo-toolbar .button[aria-pressed='true'] {
+  background: var(--text);
+  color: var(--on-text);
+}
+
+/* 批次處理列：捲動時留在畫面上方 */
+.photo-batch {
+  position: sticky;
+  z-index: 2;
+  top: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid var(--text);
+  border-radius: 1rem;
+  background: var(--background);
+}
+
+.photo-batch [role='status'] {
+  margin-right: auto;
+  font-weight: 600;
+}
+
+.button.is-disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.photo-grid li[draggable='true'] {
+  cursor: grab;
+}
+
+.photo-grid li.is-drop-target {
+  outline: 3px dashed var(--accent);
+  outline-offset: 3px;
+  border-radius: 0.75rem;
+}
+
+.photo-grid__open--select {
+  cursor: pointer;
+}
+
+.photo-grid li.is-selected .photo-grid__open {
+  outline: 4px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.photo-grid__check {
+  position: absolute;
+  z-index: 1;
+  top: 0.5rem;
+  left: 0.5rem;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 2px solid var(--text);
+  border-radius: 50%;
+  background: var(--background);
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.photo-grid li.is-selected .photo-grid__check {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* 小圖：一列放比較多張，按鈕放在照片下方 */
+.photo-grid.photo-grid--small {
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: 0.5rem;
+}
+
+.photo-grid--small .photo-actions,
+.photo-grid--list .photo-actions {
+  position: static;
+  flex-wrap: wrap;
+  margin-top: 0.25rem;
+}
+
+/* 列表：每張一列，縮圖、說明與檔名、按鈕 */
+.photo-grid.photo-grid--list {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+.photo-grid--list li {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.photo-grid__info {
+  display: grid;
+  gap: 0.125rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 40rem) {
+  .photo-grid--list li {
+    grid-template-columns: 6rem minmax(0, 1fr);
+  }
+
+  .photo-grid--list .photo-actions {
+    grid-column: 1 / -1;
+  }
+}
+
 /* 燈箱 */
 .lightbox {
   width: 100vw;

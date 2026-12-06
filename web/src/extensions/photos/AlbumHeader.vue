@@ -10,7 +10,7 @@ const props = defineProps({
   headingId: { type: String, default: null },
   /** 標題是否連到單本相簿頁 */
   linked: Boolean,
-  /** 單本相簿頁才有「分享上傳連結」 */
+  /** 顯示「分享上傳連結」 */
   shareable: Boolean,
 });
 defineEmits(['edit', 'remove', 'share']);

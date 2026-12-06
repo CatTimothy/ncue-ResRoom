@@ -4,7 +4,7 @@
 
 | 檔案 | 什麼時候執行 | 做什麼 |
 | --- | --- | --- |
-| `.github/workflows/ci.yml` | 推送到 `main`、PR | 測試與建置 |
+| `.github/workflows/ci.yml` | 只由 `release.yml` 呼叫 | 測試與建置；平常推送與 PR 不執行，開發時在本機執行 `npm test` |
 | `.github/workflows/release.yml` | 推送 `v1.2.3` 標籤 | 先執行 CI，再打包、用 GPG 簽章並發布到 GitHub Releases |
 | `.github/dependabot.yml` | 每週 | 為 npm 套件與 GitHub Actions 開更新的 PR |
 | `src/scripts/update.js` | 在網站主機執行 `npm run update` | 下載最新版本、檢查簽章、安裝 |
