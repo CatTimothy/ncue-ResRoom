@@ -107,6 +107,13 @@ test('oversized bodies are rejected', async () => {
   assert.equal(res.status, 413);
 });
 
+test('methods GraphQL does not use are rejected before reaching yoga', async () => {
+  for (const method of ['PUT', 'PATCH', 'DELETE']) {
+    const res = await fetch(`${app.base}/graphql`, { method, body: 'x', headers: { 'Content-Type': 'application/json' } });
+    assert.equal(res.status, 405, method);
+  }
+});
+
 test('cross-origin POSTs are blocked unless allowed', async () => {
   assert.equal((await post(app.base, '{ me { username } }', {}, { Origin: 'https://evil.example' })).status, 403);
   assert.equal((await post(app.base, '{ me { username } }', {}, { Origin: app.base })).status, 200);
