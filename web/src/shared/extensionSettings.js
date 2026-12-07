@@ -33,6 +33,19 @@ export function settingsOf(meta, values) {
   return settings;
 }
 
+/** 標示 secret: true 的設定（例如 API 權杖）只存在伺服器：公開的值一律是空字串，另外列出哪些已經設定 */
+export function publicSettings(meta, settings) {
+  const secrets = Object.keys(meta.settings).filter((name) => meta.settings[name].secret);
+  return {
+    settings: { ...settings, ...Object.fromEntries(secrets.map((name) => [name, ''])) },
+    secretsSet: secrets.filter((name) => settings[name] !== ''),
+  };
+}
+
+/** 去掉 secret 的設定（匯出網站資料用） */
+export const withoutSecrets = (meta, values) => Object.fromEntries(Object.entries(values ?? {})
+  .filter(([name]) => !meta?.settings[name]?.secret));
+
 /** 數值的範圍說明，例如「1 到 365 天，0 表示不限」 */
 export const settingRange = ({ min, max, unit = '', unlimited = false }) => `${min} 到 ${max}${unit ? ` ${unit}` : ''}${unlimited ? '，0 表示不限' : ''}`;
 
@@ -105,6 +118,7 @@ export function metaProblems(meta) {
     }
     if (typeof definition.label !== 'string' || typeof definition.description !== 'string') problems.push(`settings.${name} 缺少 label 或 description`);
     if (!isValidSetting(definition, definition.default)) problems.push(`settings.${name} 的 default 不正確`);
+    if (definition.secret !== undefined && (definition.secret !== true || definition.type !== 'text')) problems.push(`settings.${name} 的 secret 只能用在 text，值是 true`);
     if (definition.atMost !== undefined && meta.settings[definition.atMost]?.type !== 'number') problems.push(`settings.${name} 的 atMost 要是另一項數值設定的名稱`);
   }
   return problems;

@@ -102,6 +102,7 @@ export default {
 | `unlimited`（選填） | 只有 `number`：`true` 時可以勾選「不限」，存成 `0` |
 | `atMost`（選填） | 只有 `number`：另一項數值設定的名稱，這項不能大於它，例如預設天數不超過天數上限 |
 | `maxLength`（選填） | 只有 `text`：最多幾個字，預設 200 |
+| `secret`（選填） | 只有 `text`：`true` 時（例如 API 權杖）只存在伺服器，網站與 `static.js` 讀到的一律是空字串，設定視窗顯示成密碼欄，也不會匯出 |
 | `format`（選填） | 只有 `text`：`'url'` 時要是 `http://` 或 `https://` 開頭的網址，空白表示沒有設定 |
 | `attribute`（選填） | `true` 時把值寫成 `<html>` 的屬性，例如 `data-documents-preview-height="tall"`，樣式可以直接依設定調整；沒有 JavaScript 時的頁面與靜態網站也有 |
 
@@ -145,7 +146,7 @@ export default {
 | `../../lib/api.js` 的 `can(權限)` | 目前的帳號有沒有這項權限，決定要不要顯示管理按鈕 |
 | `../../lib/api.js` 的 `searchList`、`deleter`、`sendFile`、`publish` | 可搜尋的清單查詢、依 id 刪除的 mutation、上傳單一檔案、內容改變後清除快取並顯示提示 |
 | `../../lib/siteConfig.js` 的 `isExtensionEnabled(key)` | 其他擴充功能是否啟用 |
-| `../../lib/authEvents.js` 的 `onAuthChange(listener)` | 帳號事件的通知，在 `index.js` 註冊：登入（`login`）、登出（`logout`）、更改自己的密碼（`passwordChange`）、新增帳號（`userCreate`），欄位見該檔的說明。可以用同一組密碼同步外部服務的帳號（參考 `artalk/session.js`），密碼不要保存。回傳一段文字時會顯示給操作的人看 |
+| `../../lib/authEvents.js` 的 `onAuthChange(listener)` | 登入（`login`，帶有伺服器的 `onAuthChange` 交給網站的 `sessions`）、開啟網頁時確認登入狀態（`restore`，帶有登入時保存的 `sessions`）與登出（`logout`）的通知，在 `index.js` 註冊，參考 `artalk/session.js` |
 | `../../composables/useCachedItem.js`、`../../composables/usePagedList.js` | 有本地快取的單筆內容、可以載入更多的清單 |
 | `../../components/` | `EditorForm`、`EditorDialog`、`ListStatus`、`RichTextEditor`（文字編輯器）等元件 |
 
@@ -175,6 +176,7 @@ export default {
 | `createResolvers` | 函式的陣列，收到 `{ db, storage, sessions }`，回傳 resolver |
 | `passiveMutations` | 不會改變公開內容的 mutation 名稱，沒有時寫 `[]`，例如計算瀏覽人次。其他 mutation 執行後會重新產生沒有 JavaScript 時的頁面 |
 | `staticSite` | 沒有 JavaScript 時的頁面與靜態網站，見下一節 |
+| `onAuthChange`（選填） | `async (event, { db, settings }) => ({ note, session })`：帳號事件（登入、改密碼、新增帳號、改名稱或 Email，見 `src/lib/auth-sync.js`），可以同步外部服務的帳號，參考 `artalk/sync.js`。密碼只在事件裡傳這一次，不要保存。`note` 顯示給操作的人看，`session` 在登入時交給網站上同一個擴充功能。只有啟用的擴充功能會收到 |
 
 ### GraphQL
 

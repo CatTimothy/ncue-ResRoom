@@ -14,7 +14,7 @@ export const { item: siteConfig } = useCachedItem(() => 'site-config', fetchSite
 /** 頁首選單 { utility: [{ service, page }], main }，頁首與網站設定共用一份；載入前是 null */
 export const { item: navigation } = useCachedItem(() => 'navigation', fetchNavigation);
 
-/** 擴充功能與啟用狀態 [{ key, label, description, path, system, enabled, settings }]；載入前是 null */
+/** 擴充功能與啟用狀態 [{ key, label, description, path, system, enabled, settings, secretsSet }]；載入前是 null */
 export const { item: extensionStates } = useCachedItem(() => 'extensions', fetchExtensions);
 
 /** 擴充功能是否啟用；狀態載入前當作啟用，避免網址先顯示找不到頁面 */

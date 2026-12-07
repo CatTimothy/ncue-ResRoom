@@ -3,12 +3,12 @@ import CommentSection from './CommentSection.vue';
 import LatestComments from './LatestComments.vue';
 import meta, { LATEST_TITLE } from './meta.js';
 import { onAuthChange } from '../../lib/authEvents.js';
-import { extensionSettings, isExtensionEnabled } from '../../lib/siteConfig.js';
+import { isExtensionEnabled } from '../../lib/siteConfig.js';
 import { handleAuthChange } from './session.js';
 import './style.css'; // 這個擴充功能自己的樣式
 
-// 登入網站時用同一組帳號密碼同時登入 Artalk，登出時一起登出
-onAuthChange((event) => handleAuthChange(event, { settings: extensionSettings(meta.key), enabled: isExtensionEnabled(meta.key) }));
+// 登入網站時存下伺服器取得的 Artalk 權杖，登出時一起登出；帳號的同步在伺服器（src/extensions/artalk/sync.js）
+onAuthChange((event) => handleAuthChange(event, { enabled: isExtensionEnabled(meta.key) }));
 
 export default {
   ...meta,

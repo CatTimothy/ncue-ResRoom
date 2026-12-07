@@ -1,6 +1,9 @@
 /** /comments 頁的標題；擴充功能本身叫「留言系統（Artalk）」 */
 export const LATEST_TITLE = '最新留言';
 
+/** Artalk 上的名稱：顯示名稱，沒有時用帳號。伺服器同步帳號（src/extensions/artalk/sync.js）與網站預填留言欄位共用 */
+export const artalkName = (user) => user.displayName || user.username;
+
 /** 擴充功能的基本資料：伺服器與網站共用，只能是純資料。欄位說明見 docs/extensions.md */
 export default {
   key: 'ARTALK',
@@ -17,9 +20,17 @@ export default {
       type: 'text',
       format: 'url',
       label: 'Artalk 伺服器網址',
-      description: '例如 https://artalk.example.edu.tw。還沒填寫時不顯示留言區。記得在 Artalk 的「信任的網域」（ATK_TRUSTED_DOMAINS）加上這個網站的網址。有設定 Email 的帳號登入網站時，會用同一組名稱、Email 與密碼同時登入 Artalk；要成為 Artalk 管理員，Artalk 的 ATK_ADMIN_USERS 要填入相同的資料。',
+      description: '例如 https://artalk.example.edu.tw。還沒填寫時不顯示留言區。記得在 Artalk 的「信任的網域」（ATK_TRUSTED_DOMAINS）加上這個網站的網址。有設定 Email 的帳號登入網站時，會用同一組名稱、Email 與密碼同時登入 Artalk。',
       default: '',
       maxLength: 200,
+    },
+    apiToken: {
+      type: 'text',
+      secret: true,
+      label: 'Artalk API 權杖',
+      description: 'Artalk 管理員的權杖，用來同步帳號：新增帳號時一起建立（有「網站設定」權限的是 Artalk 管理員）、改密碼、名稱與 Email 時一起改，登入時密碼對不上也會改成一樣。只存在伺服器，不會公開。可以在 Artalk 後台以管理員登入後取得，記得把 Artalk 的登入有效時間（ATK_LOGIN_TIMEOUT）設長一點，權杖過期後要重新填寫。留空時只同時登入，不同步帳號。',
+      default: '',
+      maxLength: 2000,
     },
     site: {
       type: 'text',

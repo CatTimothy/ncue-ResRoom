@@ -14,14 +14,21 @@ export function createSessions({ db, production }) {
       const token = cookieHeader && /(?:^|;\s*)session=([^;]+)/.exec(cookieHeader)?.[1];
       if (!token) return { user: null, tokenHash: null };
       const tokenHash = hashToken(token);
-      const user = await db.prepare(`
-        SELECT users.* FROM sessions JOIN users USING (username)
+      const row = await db.prepare(`
+        SELECT users.*, sessions.extension_sessions AS session_extensions FROM sessions JOIN users USING (username)
         WHERE sessions.token_hash = $1 AND sessions.expires_at > now() AND NOT users.disabled
       `).get(tokenHash);
-      return user ? { user, tokenHash } : { user: null, tokenHash: null };
+      if (!row) return { user: null, tokenHash: null };
+      const { sessionExtensions, ...user } = row;
+      return { user, tokenHash, extensionSessions: sessionExtensions };
     },
 
-    /** 建立登入狀態並設定 cookie；資料庫只保存權杖的雜湊 */
+    /** 保存擴充功能的登入狀態（src/lib/auth-sync.js 的 sessions），重新整理頁面時交還給網站 */
+    async saveExtensionSessions(tokenHash, extensionSessions) {
+      await db.prepare('UPDATE sessions SET extension_sessions = $2::jsonb WHERE token_hash = $1').run(tokenHash, JSON.stringify(extensionSessions));
+    },
+
+    /** 建立登入狀態並設定 cookie，回傳權杖的雜湊；資料庫只保存權杖的雜湊 */
     async start(username, res) {
       await db.prepare('DELETE FROM sessions WHERE expires_at <= now()').run();
       const token = randomBytes(32).toString('base64url');
@@ -32,6 +39,7 @@ export function createSessions({ db, production }) {
         VALUES ($1, $2, now() + $3::int * interval '1 second')
       `).run(hashToken(token), username, seconds);
       res.setHeader('Set-Cookie', cookie(token, seconds));
+      return hashToken(token);
     },
 
     async end(tokenHash, res) {

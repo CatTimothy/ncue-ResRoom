@@ -5,6 +5,8 @@ import { extname, parse } from 'node:path';
 import { pagePath } from '../../web/src/shared/navigation.js';
 import { DEFAULT_PARTS, MANIFEST } from '../../web/src/shared/siteDataParts.js';
 import { safeName, stringifyFrontMatter } from './format.js';
+import { withoutSecrets } from '../../web/src/shared/extensionSettings.js';
+import { EXTENSIONS } from '../extensions/index.js';
 
 const toCamelCase = (key) => key.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
 const camelize = (row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [toCamelCase(key), value]));
@@ -141,10 +143,10 @@ export async function exportSiteFiles({ db, storage, parts = DEFAULT_PARTS }) {
       username, displayName: display_name, email, permissions, passwordHash: password_hash, disabled,
     }))) });
   }
-  // 擴充功能的狀態 { 代號: { enabled, settings } }；沒有列出的視為啟用
+  // 擴充功能的狀態 { 代號: { enabled, settings } }；沒有列出的視為啟用。API 權杖等 secret 的設定不匯出
   if (tables.extensions) {
     entries.push({ name: 'extensions.json', data: json(Object.fromEntries(tables.extensions.map(({ key, enabled, settings }) => [
-      key, { enabled, settings },
+      key, { enabled, settings: withoutSecrets(EXTENSIONS.find((extension) => extension.key === key), settings) },
     ]))) });
   }
 

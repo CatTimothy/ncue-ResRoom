@@ -1,4 +1,4 @@
-import { isObject, isValidSetting, settingDefinition, settingsError } from '../../web/src/shared/extensionSettings.js';
+import { isObject, isValidSetting, publicSettings, settingDefinition, settingsError } from '../../web/src/shared/extensionSettings.js';
 import { EXTENSIONS } from '../extensions/index.js';
 import { extensionStates, isExtensionEnabled } from '../extensions/state.js';
 import { fail, gqlError } from '../lib/errors.js';
@@ -18,6 +18,8 @@ export const extensionsTypeDefs = /* GraphQL */ `
     enabled: Boolean!
     "細項設定的值（JSON 物件），項目見 web/src/extensions/<資料夾>/meta.js 的 settings；沒有設定的是預設值"
     settings: String!
+    "已經設定的 secret 設定（例如 API 權杖）；它們在 settings 裡一律是空字串，不會公開"
+    secretsSet: [String!]!
   }
 
   extend type Query {
@@ -51,7 +53,10 @@ export function guardExtension(db, extension, resolvers) {
 
 export function createExtensionsResolvers({ db }) {
   const list = async () => (await extensionStates(db))
-    .map(({ extension, enabled, settings }) => ({ ...extension, enabled, settings: JSON.stringify(settings) }));
+    .map(({ extension, enabled, settings }) => {
+      const visible = publicSettings(extension, settings);
+      return { ...extension, enabled, settings: JSON.stringify(visible.settings), secretsSet: visible.secretsSet };
+    });
 
   return {
     Query: { extensions: list },

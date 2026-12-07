@@ -39,6 +39,16 @@ const contentChangePlugin = (onContentChange) => ({
   },
 });
 
+/** Yoga 的 plugin：擴充功能處理帳號事件的結果（src/lib/auth-sync.js）放在回應的 extensions.authSync */
+const authSyncPlugin = {
+  onExecute: ({ args }) => ({
+    onExecuteDone({ result, setResult }) {
+      const sync = args.contextValue.authSync;
+      if (sync && result && !(Symbol.asyncIterator in result)) setResult({ ...result, extensions: { ...result.extensions, authSync: sync } });
+    },
+  }),
+};
+
 export function createGraphQLHandler({ db, storage, sessions, production, allowedOrigins, onContentChange = () => {} }) {
   const deps = { db, storage, sessions };
   return createYoga({
@@ -70,7 +80,7 @@ export function createGraphQLHandler({ db, storage, sessions, production, allowe
     graphiql: !production,
     // 大小上限由 src/http/request-guard.js 把關（有帳號的人上傳照片不限大小）；yoga 預設的 25 MB 會擋掉大型 RAW 檔
     maxRequestBodySize: false,
-    plugins: [contentChangePlugin(onContentChange)],
+    plugins: [contentChangePlugin(onContentChange), authSyncPlugin],
     logging: 'warn',
   });
 }

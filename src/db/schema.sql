@@ -111,6 +111,8 @@ CREATE TABLE IF NOT EXISTS sessions (
   username   TEXT NOT NULL REFERENCES users (username) ON DELETE CASCADE,
   expires_at TIMESTAMPTZ NOT NULL
 );
+-- 擴充功能在登入時取得的外部服務登入狀態（例如留言系統的權杖，src/lib/auth-sync.js），重新整理頁面時交還給網站，登出時一起刪除
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS extension_sessions JSONB NOT NULL DEFAULT '{}';
 
 CREATE TABLE IF NOT EXISTS pages (
   slug       TEXT PRIMARY KEY,

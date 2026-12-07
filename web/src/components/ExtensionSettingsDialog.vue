@@ -5,23 +5,30 @@ import { useEditor } from '../composables/useEditor.js';
 import { extensionMeta } from '../extensions/meta.js';
 import { settingRange } from '../shared/extensionSettings.js';
 import { saveExtensionSettings } from '../lib/api.js';
-import { extensionSettings } from '../lib/siteConfig.js';
+import { extensionSettings, extensionStates } from '../lib/siteConfig.js';
 
 // 所有擴充功能共用一個視窗，欄位依 meta.js 的 settings 產生
-const { dialog, form, changed, busy, error, show, run } = useEditor({ values: {} });
+// secret 的設定（例如 API 權杖）不會傳到網站：欄位一開始是空的，留空表示不變更，勾選「清除」才會刪掉
+const { dialog, form, changed, busy, error, show, run } = useEditor({ values: {}, clear: {} });
 const extension = ref(null); // 基本資料（meta.js）
+const secretsSet = ref([]); // 已經設定的 secret
 let original = {};
 
 function open(key) {
   extension.value = extensionMeta(key);
   original = extensionSettings(key);
-  show({ values: { ...original } });
+  secretsSet.value = extensionStates.value?.find((item) => item.key === key)?.secretsSet ?? [];
+  show({ values: { ...original }, clear: {} });
 }
 
-/** 全部換回 meta.js 的預設值；按「儲存」後才生效 */
+/** 全部換回 meta.js 的預設值（已設定的 secret 會清除）；按「儲存」後才生效 */
 function resetDefaults() {
   form.values = Object.fromEntries(Object.entries(extension.value.settings).map(([name, setting]) => [name, setting.default]));
+  form.clear = Object.fromEntries(secretsSet.value.map((name) => [name, true]));
 }
+
+/** secret 的欄位說明 */
+const secretHint = (name) => (secretsSet.value.includes(name) ? '已設定；留空表示不變更。' : '尚未設定。');
 
 /** 數值設定的「不限」：勾選時存 0，取消時回到預設值 */
 function setUnlimited(name, on) {
@@ -33,7 +40,10 @@ const numberHint = (setting) => `${settingRange(setting)}（預設 ${setting.def
 
 const submit = () => run(async () => {
   // 只儲存改過的項目，其他的繼續使用 meta.js 的預設值
-  const changes = Object.fromEntries(Object.entries(form.values).filter(([name, value]) => value !== original[name]));
+  const changes = Object.fromEntries(Object.entries(form.values).filter(([name, value]) => (
+    extension.value.settings[name].secret ? value !== '' : value !== original[name]
+  )));
+  for (const name of secretsSet.value) if (form.clear[name] && !changes[name]) changes[name] = '';
   if (Object.keys(changes).length) await saveExtensionSettings(extension.value.key, changes, extension.value.label);
   dialog.value.close();
 });
@@ -62,6 +72,15 @@ defineExpose({ open });
           <option v-for="(optionLabel, value) in setting.options" :key="value" :value="value">{{ optionLabel }}</option>
         </select>
         <input
+          v-else-if="setting.type === 'text' && setting.secret"
+          v-model.trim="form.values[name]"
+          type="password"
+          autocomplete="off"
+          :maxlength="setting.maxLength ?? 200"
+          :placeholder="secretsSet.includes(name) ? '••••••••' : ''"
+          :disabled="form.clear[name]"
+        />
+        <input
           v-else-if="setting.type === 'text'"
           v-model.trim="form.values[name]"
           :type="setting.format === 'url' ? 'url' : 'text'"
@@ -75,7 +94,11 @@ defineExpose({ open });
         <input type="checkbox" :checked="form.values[name] === 0" @change="setUnlimited(name, $event.target.checked)" />
         不限
       </label>
-      <small v-if="setting.description || setting.type === 'number'">{{ setting.type === 'number' ? numberHint(setting) : '' }}{{ setting.description }}</small>
+      <label v-if="setting.secret && secretsSet.includes(name)" class="document-check">
+        <input v-model="form.clear[name]" type="checkbox" />
+        清除
+      </label>
+      <small v-if="setting.description || setting.type === 'number' || setting.secret">{{ setting.type === 'number' ? numberHint(setting) : '' }}{{ setting.secret ? secretHint(name) : '' }}{{ setting.description }}</small>
     </div>
     <div>
       <button type="button" class="button button--small button--quiet" @click="resetDefaults">全部回復預設值</button>

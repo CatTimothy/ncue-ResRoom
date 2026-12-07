@@ -3,6 +3,7 @@ import { requirePermission, requireUser, withPermission } from '../lib/guards.js
 import { checkPasswordStrength, hashPassword, MAX_PASSWORD_LENGTH, usesDefaultPassword, verifyPassword } from '../lib/password.js';
 import { getLimits } from '../lib/limits.js';
 import { ALL_PERMISSIONS, normalizePermissions } from '../lib/permissions.js';
+import { syncAuth } from '../lib/auth-sync.js';
 
 export const authTypeDefs = /* GraphQL */ `
   enum Permission {
@@ -72,13 +73,26 @@ export function createAuthResolvers({ db, sessions }) {
     throw gqlError(`${loginWindowMinutes} 分鐘內嘗試超過 ${loginMaxAttempts} 次，請 ${minutes} 分鐘後再試`, 'TOO_MANY_REQUESTS');
   }
 
+  /** 改顯示名稱或 Email（column），通知擴充功能（例如一起改留言系統的帳號） */
+  async function updateProfile(context, username, column, value) {
+    const previous = await db.prepare('SELECT * FROM users WHERE username = $1').get(username) ?? fail(`找不到帳號「${username}」`);
+    const user = await db.prepare(`UPDATE users SET ${column} = $2 WHERE username = $1 RETURNING *`).get(username, value)
+      ?? fail(`找不到帳號「${username}」`);
+    await syncAuth(db, context, { type: 'profileChange', user, previous });
+    return user;
+  }
+
   return {
     User: {
       usesDefaultPassword: (user) => usesDefaultPassword(user.passwordHash),
     },
 
     Query: {
-      me: (_, __, context) => context.user,
+      me(_, __, context) {
+        // 把登入時擴充功能取得的登入狀態（例如留言系統的權杖）交還給網站，重新整理頁面或開新分頁時保持同步
+        if (context.user) context.authSync ??= { notes: [], sessions: context.extensionSessions ?? {} };
+        return context.user;
+      },
       users(_, __, context) {
         requirePermission(context, 'MANAGE_USERS');
         return db.prepare('SELECT * FROM users ORDER BY username').all();
@@ -102,8 +116,10 @@ export function createAuthResolvers({ db, sessions }) {
         if (user.disabled) throw gqlError('這個帳號已停用，請聯絡管理員', 'ACCOUNT_DISABLED');
 
         attempts.delete(key);
-        await sessions.start(user.username, context.res);
+        const tokenHash = await sessions.start(user.username, context.res);
         if (await usesDefaultPassword(user.passwordHash)) console.warn(`警告：帳號 ${user.username} 以預設密碼登入，請立刻更改密碼。`);
+        const sync = await syncAuth(db, context, { type: 'login', user, password });
+        await sessions.saveExtensionSessions(tokenHash, sync.sessions);
         return user;
       },
 
@@ -130,33 +146,35 @@ export function createAuthResolvers({ db, sessions }) {
           DELETE FROM sessions WHERE username IN (SELECT username FROM updated)
         `).run(username, await hashPassword(newPassword));
         // 權杖可能就是被盜用才要改密碼，所以目前的裝置也要換新的
-        await sessions.start(username, context.res);
+        const tokenHash = await sessions.start(username, context.res);
+        const sync = await syncAuth(db, context, { type: 'passwordChange', user: context.user, password: newPassword });
+        await sessions.saveExtensionSessions(tokenHash, sync.sessions);
         return true;
       },
 
       async setDisplayName(_, { displayName, username }, context) {
         const own = requireUser(context).username;
         if (username != null && username !== own) requirePermission(context, 'MANAGE_USERS');
-        const user = await db.prepare('UPDATE users SET display_name = $2 WHERE username = $1 RETURNING *').get(username ?? own, displayName);
-        return user ?? fail(`找不到帳號「${username}」`);
+        return updateProfile(context, username ?? own, 'display_name', displayName);
       },
 
       async setEmail(_, { email, username }, context) {
         const own = requireUser(context).username;
         if (username != null && username !== own) requirePermission(context, 'MANAGE_USERS');
-        const user = await db.prepare('UPDATE users SET email = $2 WHERE username = $1 RETURNING *').get(username ?? own, email.trim());
-        return user ?? fail(`找不到帳號「${username}」`);
+        return updateProfile(context, username ?? own, 'email', email.trim());
       },
 
       ...withPermission('MANAGE_USERS', {
-        async createUser(_, { username, password, permissions, displayName, email }) {
+        async createUser(_, { username, password, permissions, displayName, email }, context) {
           checkPasswordStrength(password);
           const user = await db.prepare(`
             INSERT INTO users (username, password_hash, permissions, display_name, email) VALUES ($1, $2, $3, $4, $5)
             ON CONFLICT (username) DO NOTHING
             RETURNING *
           `).get(username, await hashPassword(password), normalizePermissions(permissions), displayName ?? '', (email ?? '').trim());
-          return user ?? fail(`帳號「${username}」已經存在`);
+          if (!user) fail(`帳號「${username}」已經存在`);
+          await syncAuth(db, context, { type: 'userCreate', user, password });
+          return user;
         },
 
         async setUserPermissions(_, { username, permissions }, context) {

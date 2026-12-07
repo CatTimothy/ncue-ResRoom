@@ -43,7 +43,8 @@ function sessionExpired() {
   return Object.assign(new Error('登入已過期，請重新登入。'), { expired: true });
 }
 
-async function send(init) {
+/** 送出請求，回傳 { value, authSync }：authSync 是伺服器上擴充功能處理帳號事件的結果（src/lib/auth-sync.js），沒有時是 null */
+async function request(init) {
   let response;
   try {
     response = await fetch('/graphql', { method: 'POST', ...init });
@@ -56,10 +57,22 @@ async function send(init) {
   }
   if (response.status === 403) throw new Error('沒有權限，或上傳連結已失效、過期或已達上限。');
   if (!response.ok) throw new Error(`伺服器發生錯誤（${response.status}），請稍後再試一次。`);
-  const { data, errors } = await response.json();
+  const { data, errors, extensions } = await response.json();
   if (errors?.[0].extensions?.code === 'UNAUTHENTICATED') throw sessionExpired();
   if (errors?.length) throw new Error(errors[0].message);
-  return Object.values(data)[0]; // 每個請求都只查詢一個欄位
+  return { value: Object.values(data)[0], authSync: extensions?.authSync ?? null }; // 每個請求都只查詢一個欄位
+}
+
+const send = async (init) => (await request(init)).value;
+
+/** 帳號的 mutation：回傳 { value, notes }，notes 是擴充功能的說明（例如留言系統的帳號有沒有一起建立）；sessions 交給網站上的擴充功能 */
+async function accountMutation(text, variables, user = null) {
+  const { value, authSync } = await request({
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query: text, variables }),
+  });
+  if (authSync && Object.keys(authSync.sessions).length) emitAuthChange({ type: 'login', user: user ?? value, sessions: authSync.sessions });
+  return { value, notes: authSync?.notes ?? [] };
 }
 
 /** 送出 GraphQL 查詢，回傳唯一一個欄位的值；擴充功能也用這個 */
@@ -135,7 +148,7 @@ export const fetchNavigation = () => query(
 
 // 擴充功能
 /** settings 是細項設定的值（伺服器傳 JSON 文字） */
-export const fetchExtensions = async () => (await query('{ extensions { key label description path system enabled settings } }'))
+export const fetchExtensions = async () => (await query('{ extensions { key label description path system enabled settings secretsSet } }'))
   .map((extension) => ({ ...extension, settings: JSON.parse(extension.settings) }));
 
 /** 需要 MANAGE_SITE_CONFIG；啟用時伺服器會把它加回頁首選單 */
@@ -209,7 +222,13 @@ const USER_FIELDS = 'username displayName email permissions usesDefaultPassword 
 
 export async function loadCurrentUser() {
   try {
-    currentUser.value = await query(`{ me { ${USER_FIELDS} } }`);
+    const { value, authSync } = await request({
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query: `{ me { ${USER_FIELDS} } }` }),
+    });
+    currentUser.value = value;
+    // 同步擴充功能的登入狀態：沒有登入（例如登入在網頁關著時過期）就一起登出，有登入就交還伺服器保存的狀態
+    emitAuthChange(value ? { type: 'restore', user: value, sessions: authSync?.sessions ?? {} } : { type: 'logout' });
     if (currentUser.value) publish(); // 登入後才看得到未發布的內容
   } catch (error) {
     console.error(error);
@@ -219,50 +238,51 @@ export async function loadCurrentUser() {
 }
 
 export async function login(username, password) {
-  currentUser.value = await query(
+  const { value } = await accountMutation(
     `mutation ($username: String!, $password: String!) {
       login(username: $username, password: $password) { ${USER_FIELDS} }
     }`,
     { username, password },
   );
+  currentUser.value = value;
   publish('已登入');
-  // 密碼只傳給擴充功能這一次（例如同時登入留言系統），不會保存；不用等它們完成
-  emitAuthChange({ type: 'login', user: currentUser.value, password });
 }
 
 // 帳號：不影響網站內容，所以不清除快取
 export const fetchUsers = () => query(`{ users { ${USER_FIELDS} } }`);
 
+/** 回傳擴充功能的說明，例如留言系統的密碼有沒有一起更改 */
 export async function changePassword({ currentPassword, newPassword }) {
-  await query(
+  const { notes } = await accountMutation(
     'mutation ($currentPassword: String!, $newPassword: String!) { changePassword(currentPassword: $currentPassword, newPassword: $newPassword) }',
     { currentPassword, newPassword },
+    currentUser.value,
   );
   // 更新「還在使用預設密碼」的警告
   currentUser.value = await query(`{ me { ${USER_FIELDS} } }`);
-  // 擴充功能（例如留言系統）一起更改密碼；回傳它們的說明，例如沒有一起更改的原因
-  return emitAuthChange({ type: 'passwordChange', user: currentUser.value, currentPassword, newPassword });
+  return notes;
 }
 
 /** 回傳 { user, notes }：notes 是擴充功能的說明（例如留言系統的帳號有沒有一起建立） */
 export async function createUser({ username, displayName, email = '', password, permissions }) {
-  const user = await query(
+  const { value: user, notes } = await accountMutation(
     `mutation ($username: String!, $displayName: String, $email: String, $password: String!, $permissions: [Permission!]!) {
       createUser(username: $username, displayName: $displayName, email: $email, password: $password, permissions: $permissions) { ${USER_FIELDS} }
     }`,
     { username, displayName, email, password, permissions },
   );
-  return { user, notes: await emitAuthChange({ type: 'userCreate', user, password }) };
+  return { user, notes };
 }
 
 /** 更改顯示名稱；沒有 username 時改自己的。頁面下方的「最後編輯」會跟著變，所以要清除快取 */
 export async function setDisplayName(displayName, username = null) {
-  const user = await mutate(
+  const { value: user, notes } = await accountMutation(
     `mutation ($displayName: String!, $username: String) {
       setDisplayName(displayName: $displayName, username: $username) { ${USER_FIELDS} }
     }`,
     { displayName, username },
   );
+  publish(notes.join(' ')); // 頁面下方的「最後編輯」會跟著變；也顯示擴充功能的說明，例如留言系統的名稱有沒有一起更改
   if (user.username === currentUser.value?.username) currentUser.value = user;
   return user;
 }
@@ -285,12 +305,13 @@ export const setUserDisabled = (username, disabled) => query(
 export const deleteUser = (username) => mutate('mutation ($username: String!) { deleteUser(username: $username) }', { username });
 
 export async function setEmail(email, username = null) {
-  const user = await mutate(
+  const { value: user, notes } = await accountMutation(
     `mutation ($email: String!, $username: String) {
       setEmail(email: $email, username: $username) { ${USER_FIELDS} }
     }`,
     { email, username },
   );
+  publish(notes.join(' ')); // 頁面下方的「最後編輯」會跟著變；也顯示擴充功能的說明，例如留言系統的名稱有沒有一起更改
   if (user.username === currentUser.value?.username) currentUser.value = user;
   return user;
 }
