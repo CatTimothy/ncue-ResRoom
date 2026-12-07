@@ -93,6 +93,6 @@ const remove = (user) => confirmDelete(
     <p v-if="listError" role="alert" class="notice notice--error">{{ listError }}</p>
     <p v-if="success" role="status" class="notice">{{ success }}</p>
     <AddUserDialog ref="addDialog" @created="(user, notes) => reloadWith(`已新增 ${user.username}，請對方登入後自行更改密碼。`, notes)" />
-    <EditPermissionsDialog ref="editDialog" @saved="reloadWith(`${$event.username} 已更新。`)" />
+    <EditPermissionsDialog ref="editDialog" @saved="(user, notes) => reloadWith(`${user.username} 已更新。`, notes)" />
   </section>
 </template>

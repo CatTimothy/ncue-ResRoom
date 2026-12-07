@@ -160,19 +160,23 @@ export async function onAuthChange(event, { settings, fetchImpl }) {
         if (!hasAdmin(settings)) return { note: `沒有一起建立留言系統的帳號：${NO_ADMIN}，對方第一次登入網站時會再試一次。` };
         return { note: await createUser(settings, user, event.password, fetchImpl) };
       }
-      case 'passwordChange': {
+      case 'passwordChange':
+      case 'passwordReset': {
+        // passwordReset 是帳號管理員替別人設定密碼：不交給瀏覽器權杖（瀏覽器是管理員的）
+        const own = event.type === 'passwordChange';
         if (!user.email) return {};
         if (!hasAdmin(settings)) return { note: `留言系統的密碼沒有一起更改：${NO_ADMIN}，下次登入網站時會再試一次。` };
         const target = await findUser(settings, user.email, fetchImpl);
         if (!target) {
           const note = await createUser(settings, user, event.password, fetchImpl);
+          if (!own) return { note };
           return { note, session: await accessToken(settings, user, event.password, fetchImpl).catch((error) => ({ error: error.message })) };
         }
         await updateUser(settings, target, { password: event.password }, fetchImpl);
         // 換了新的網站登入狀態，留言系統也用新密碼重新登入
-        const session = await accessToken(settings, user, event.password, fetchImpl).catch((error) => ({ error: error.message }));
+        const session = own ? await accessToken(settings, user, event.password, fetchImpl).catch((error) => ({ error: error.message })) : undefined;
         return {
-          session,
+          ...(own && { session }),
           note: target.is_in_conf
             ? '留言系統的密碼已一起更改。這個帳號寫在 Artalk 的設定檔（ATK_ADMIN_USERS），請一併更新設定檔裡的密碼，以免 Artalk 重新啟動後恢復成舊密碼。'
             : '留言系統的密碼已一起更改。',
@@ -193,7 +197,7 @@ export async function onAuthChange(event, { settings, fetchImpl }) {
     }
   } catch (error) {
     if (event.type === 'login') return { session: { error: error.message } };
-    const action = { userCreate: '沒有一起建立留言系統的帳號', passwordChange: '留言系統的密碼沒有一起更改', profileChange: '留言系統的名稱與 Email 沒有一起更改' }[event.type];
+    const action = { userCreate: '沒有一起建立留言系統的帳號', passwordChange: '留言系統的密碼沒有一起更改', passwordReset: '留言系統的密碼沒有一起更改', profileChange: '留言系統的名稱與 Email 沒有一起更改' }[event.type];
     return { note: `${action}：${error.message}` };
   }
 }

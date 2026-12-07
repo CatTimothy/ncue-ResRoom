@@ -287,6 +287,15 @@ export async function setDisplayName(displayName, username = null) {
   return user;
 }
 
+/** 帳號管理員替別人設定新密碼；回傳擴充功能的說明，例如留言系統的密碼有沒有一起更改 */
+export async function setUserPassword(username, password) {
+  const { notes } = await accountMutation(
+    'mutation ($username: String!, $password: String!) { setUserPassword(username: $username, password: $password) { username } }',
+    { username, password },
+  );
+  return notes;
+}
+
 export const setUserPermissions = (username, permissions) => query(
   `mutation ($username: String!, $permissions: [Permission!]!) {
     setUserPermissions(username: $username, permissions: $permissions) { ${USER_FIELDS} }

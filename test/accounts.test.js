@@ -449,3 +449,19 @@ test('user managers can disable and re-enable other accounts', async () => {
   assert.ok((await login('to.disable', PASSWORD)).user);
   await gql(DELETE_USER, { u: 'to.disable' });
 });
+
+test('user managers can set a new password for another account, which signs them out', async () => {
+  const SET = 'mutation ($u: String!, $p: String!) { setUserPassword(username: $u, password: $p) { username } }';
+  await gql('mutation { createUser(username: "forgot.one", password: "forgot-password-1", permissions: []) { username } }');
+  const before = (await login('forgot.one', 'forgot-password-1')).headers;
+
+  assert.equal((await gql(SET, { u: USER.username, p: 'whatever-password-1' })).errors[0].message, '請用「更改密碼」改自己的密碼');
+  assert.match((await gql(SET, { u: 'forgot.one', p: 'short' })).errors[0].message, /密碼/);
+  assert.equal((await gql(SET, { u: 'nobody.here', p: 'reset-password-123' })).errors[0].message, '找不到帳號「nobody.here」');
+  assert.equal((await gql(SET, { u: 'forgot.one', p: 'reset-password-123' }, before)).errors[0].extensions.code, 'FORBIDDEN');
+
+  assert.equal((await gql(SET, { u: 'forgot.one', p: 'reset-password-123' })).errors, undefined);
+  assert.equal((await gql('{ me { username } }', {}, before)).data.me, null); // 被登出
+  assert.ok((await login('forgot.one', 'forgot-password-1')).errors);
+  assert.equal((await login('forgot.one', 'reset-password-123')).user.username, 'forgot.one');
+});

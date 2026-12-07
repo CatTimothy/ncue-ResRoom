@@ -136,6 +136,12 @@ test('accounts are created, logged in and kept in sync on Artalk with the API to
   await account('mutation { setEmail(email: "wang@example.edu.tw", username: "teacher") { username } }');
   assert.deepEqual([artalk.users[0].name, artalk.users[0].email], ['王老師', 'wang@example.edu.tw']);
 
+  // 帳號管理員替別人設定密碼：一起改，但權杖不交給管理員的瀏覽器
+  const reset = await account('mutation { setUserPassword(username: "teacher", password: "teacher-password-3") { username } }');
+  assert.deepEqual(reset.sync, { notes: ['留言系統的密碼已一起更改。'], sessions: {} });
+  assert.equal(artalk.users[0].password, 'teacher-password-3');
+  await account('mutation { setUserPassword(username: "teacher", password: "teacher-password-2") { username } }');
+
   // Artalk 的密碼被改掉時，登入網站會改回一樣的
   artalk.users[0].password = 'changed-on-artalk';
   const again = await account(LOGIN, { u: 'teacher', p: 'teacher-password-2' }, {});

@@ -41,6 +41,8 @@ export const authTypeDefs = /* GraphQL */ `
     setDisplayName(displayName: String!, username: String): User!
     "更改 Email（空字串表示清除）。沒有指定 username 時改自己的；改別人的需要 MANAGE_USERS"
     setEmail(email: String!, username: String): User!
+    "需要 MANAGE_USERS，替別人設定新密碼（忘記密碼時），對方會被登出。自己的密碼用 changePassword 改"
+    setUserPassword(username: String!, password: String!): User!
     "需要 MANAGE_USERS，不能變更自己的權限，所以至少會留下一位可以管理帳號的人"
     setUserPermissions(username: String!, permissions: [Permission!]!): User!
     "需要 MANAGE_USERS，不能刪除自己。對方會立刻被登出；對方編輯過的頁面保留，但不再顯示編輯者"
@@ -174,6 +176,21 @@ export function createAuthResolvers({ db, sessions }) {
           `).get(username, await hashPassword(password), normalizePermissions(permissions), displayName ?? '', (email ?? '').trim());
           if (!user) fail(`帳號「${username}」已經存在`);
           await syncAuth(db, context, { type: 'userCreate', user, password });
+          return user;
+        },
+
+        async setUserPassword(_, { username, password }, context) {
+          if (username === context.user.username) fail('請用「更改密碼」改自己的密碼');
+          checkPasswordStrength(password);
+          const user = await db.prepare(`
+            WITH updated AS (
+              UPDATE users SET password_hash = $2 WHERE username = $1 RETURNING *
+            ), signed_out AS (
+              DELETE FROM sessions WHERE username IN (SELECT username FROM updated)
+            )
+            SELECT * FROM updated
+          `).get(username, await hashPassword(password)) ?? fail(`找不到帳號「${username}」`);
+          await syncAuth(db, context, { type: 'passwordReset', user, password });
           return user;
         },
 
