@@ -81,7 +81,7 @@ export function ipRegionFile(dataDir, file = '') {
 /** 這些設定改變時要重新啟動 Artalk（它們以環境變數傳入） */
 const restartKey = (settings) => JSON.stringify([settings.port, artalkSiteName(settings), settings.ipRegion, settings.ipRegionFile, settings.ipRegionPrecision, settings.captcha]);
 
-export function artalkEnv({ port, secrets, databaseUrl, siteUrl, sessionDays, imageDir, workdir, settings = {}, ipRegionPath = '' }) {
+export function artalkEnv({ port, secrets, databaseUrl, siteUrl, sessionDays, imageDir, workdir, logFile, settings = {}, ipRegionPath = '' }) {
   return {
     PATH: process.env.PATH ?? '',
     // Artalk 找不到資料夾時會用家目錄（~/.local、~/.config）；主機的其他位置可能是唯讀的，所以都指到 DATA_DIR 裡
@@ -107,7 +107,9 @@ export function artalkEnv({ port, secrets, databaseUrl, siteUrl, sessionDays, im
     // Artalk 的登入和網站的登入一樣久，同步的權杖不會先過期
     ATK_LOGIN_TIMEOUT: String(sessionDays * 24 * 60 * 60),
     ATK_HTTP_PROXY_HEADER: 'X-Forwarded-For',
-    ATK_LOG_ENABLED: 'false', // 輸出由網站接收
+    // 關閉時 Artalk 完全不記錄（連請求與錯誤都不會輸出）。開啟時同時輸出到網站的紀錄（journalctl）與 DATA_DIR/artalk/artalk.log
+    ATK_LOG_ENABLED: 'true',
+    ATK_LOG_FILENAME: logFile,
     // 上傳的圖片網址要加上 /artalk 才會經過代理
     // 留言者上傳的圖片存在 DATA_DIR/artalk/images，跟著 DATA_DIR 備份
     ATK_IMG_UPLOAD_PATH: imageDir,
@@ -165,7 +167,9 @@ export function createEmbeddedArtalk({
   let secrets = null;
 
   const setStatus = (status, message = '') => Object.assign(state, { status, message });
-  const remember = (line) => {
+  const remember = (raw) => {
+    // 去掉顏色碼，journalctl 裡才不會出現 ␛[31m
+    const line = raw.replace(/\x1b\[[0-9;]*m/g, '');
     if (!line.trim()) return;
     state.lines.push(line);
     if (state.lines.length > MAX_LOG_LINES) state.lines.shift();
@@ -211,7 +215,7 @@ export function createEmbeddedArtalk({
     const oldImageDir = join(workdir, 'data', 'artalk-img');
     if (!existsSync(imageDir) && existsSync(oldImageDir)) renameSync(oldImageDir, imageDir);
     mkdirSync(imageDir, { recursive: true });
-    const env = artalkEnv({ port, secrets, databaseUrl, siteUrl, imageDir, workdir, settings, ipRegionPath: ipRegionFile(dataRoot, settings.ipRegionFile), sessionDays: (await getLimits(db)).sessionDays });
+    const env = artalkEnv({ port, secrets, databaseUrl, siteUrl, imageDir, workdir, logFile: join(dir, 'artalk.log'), settings, ipRegionPath: ipRegionFile(dataRoot, settings.ipRegionFile), sessionDays: (await getLimits(db)).sessionDays });
     setStatus('starting');
     // 設定檔用 Artalk 自己產生的預設值（沒有寫到的項目會是 0，例如登入有效時間），網站的設定再用 ATK_ 環境變數蓋過。
     // 給 -c 指定位置，Artalk 才不會到使用者的家目錄產生設定檔。舊版留下的空白設定檔也換掉
@@ -255,7 +259,7 @@ export function createEmbeddedArtalk({
         return;
       }
       // 附上最後一行輸出，通常就是失敗的原因
-      const reason = state.lines.at(-1)?.replace(/\x1b\[[0-9;]*m/g, '').trim();
+      const reason = state.lines.at(-1)?.trim();
       setStatus('failed', `Artalk 意外結束（${signal ?? `結束代碼 ${code}`}${reason ? `：${reason}` : ''}），${restartDelay / 1000} 秒後重新啟動`);
       scheduleRestart();
     });

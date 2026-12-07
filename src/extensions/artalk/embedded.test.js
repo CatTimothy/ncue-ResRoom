@@ -28,6 +28,7 @@ if (command === 'admin') {
   process.exit(0);
 }
 console.log('fake artalk started');
+console.log('\\x1b[31mERROR\\x1b[0m colored line');
 createServer((req, res) => res.end(JSON.stringify({ version: 'fake' }))).listen(Number(process.env.ATK_PORT), '127.0.0.1');
 `;
 
@@ -59,12 +60,14 @@ test('Artalk gets its settings from environment variables, never the site\'s own
   assert.deepEqual(databaseEnv('postgres://svc:p%40ss@db.local:5433/site?sslmode=require'), {
     ATK_DB_TYPE: 'pgsql', ATK_DB_HOST: 'db.local', ATK_DB_PORT: '5433', ATK_DB_USER: 'svc', ATK_DB_PASSWORD: 'p@ss', ATK_DB_NAME: 'site', ATK_DB_SSL: 'true', ATK_DB_TABLE_PREFIX: 'atk_',
   });
-  const env = artalkEnv({ port: 23400, secrets: { appKey: 'k' }, databaseUrl: 'postgres://u:p@h/d', siteUrl: 'https://site.example', sessionDays: 7, imageDir: '/srv/data/artalk/images', workdir: '/srv/data/artalk/run' });
+  const env = artalkEnv({ port: 23400, secrets: { appKey: 'k' }, databaseUrl: 'postgres://u:p@h/d', siteUrl: 'https://site.example', sessionDays: 7, imageDir: '/srv/data/artalk/images', workdir: '/srv/data/artalk/run', logFile: '/srv/data/artalk/artalk.log' });
+  assert.equal(env.ATK_LOG_FILENAME, '/srv/data/artalk/artalk.log');
   assert.equal(env.HOME, '/srv/data/artalk/run');
   assert.equal(env.ATK_IMG_UPLOAD_PATH, '/srv/data/artalk/images');
   assert.equal(env.ATK_SITE_DEFAULT, '本站');
   assert.equal(env.ATK_IP_REGION_ENABLED, 'false');
   assert.equal(env.ATK_CAPTCHA_ENABLED, 'false'); // 預設關閉
+  assert.equal(env.ATK_LOG_ENABLED, 'true'); // 關閉時連錯誤都不會輸出
   const custom = artalkEnv({ port: 1, secrets: { appKey: 'k' }, databaseUrl: 'postgres://u:p@h/d', sessionDays: 1, workdir: '/w', ipRegionPath: '/srv/data/artalk/ip2region.xdb', settings: { site: '資源教室', ipRegion: true, ipRegionPrecision: 'city', captcha: true } });
   assert.equal(custom.ATK_CAPTCHA_ENABLED, 'true');
   // IP 屬地檔案：預設在 DATA_DIR/artalk；檔名、相對路徑從那裡算起，絕對路徑照用
@@ -122,6 +125,8 @@ test('the embedded Artalk is started with a sync admin, proxied under /artalk an
   assert.deepEqual(manager.adminSettings(), { adminName: secrets.admin.name, adminEmail: secrets.admin.email, adminPassword: secrets.admin.password });
   assert.equal(manager.internalUrl(), `http://127.0.0.1:${port}`);
   assert.match(manager.status().lines.join('\n'), /fake artalk started/);
+  // 顏色碼去掉後才寫進網站的紀錄
+  assert.ok(manager.status().lines.includes('ERROR colored line'));
 
   // 經過代理：去掉 /artalk、拿掉網站的 cookie、換掉 Origin；其他網站的來源被擋下
   const proxy = createServer((req, res) => {
