@@ -13,6 +13,8 @@ export const authTypeDefs = /* GraphQL */ `
     username: String!
     "公開顯示在這個帳號編輯過的頁面下方；沒有設定時是空字串"
     displayName: String!
+    "不公開，只有本人與帳號管理員看得到；用來同時登入留言系統（Artalk）。沒有設定時是空字串"
+    email: String!
     permissions: [Permission!]!
     "密碼是公開的預設密碼（src/lib/password.js 的 DEFAULT_USER），應該立刻更改"
     usesDefaultPassword: Boolean!
@@ -33,9 +35,11 @@ export const authTypeDefs = /* GraphQL */ `
     "更改自己的密碼並登出所有裝置，目前的裝置會換一個新的登入狀態"
     changePassword(currentPassword: String!, newPassword: String!): Boolean!
     "需要 MANAGE_USERS。帳號已存在時會失敗，不會覆蓋"
-    createUser(username: String!, password: String!, permissions: [Permission!]!, displayName: String = ""): User!
+    createUser(username: String!, password: String!, permissions: [Permission!]!, displayName: String = "", email: String = ""): User!
     "更改顯示名稱（最多 50 字元，空字串表示不顯示）。沒有指定 username 時改自己的；改別人的需要 MANAGE_USERS"
     setDisplayName(displayName: String!, username: String): User!
+    "更改 Email（空字串表示清除）。沒有指定 username 時改自己的；改別人的需要 MANAGE_USERS"
+    setEmail(email: String!, username: String): User!
     "需要 MANAGE_USERS，不能變更自己的權限，所以至少會留下一位可以管理帳號的人"
     setUserPermissions(username: String!, permissions: [Permission!]!): User!
     "需要 MANAGE_USERS，不能刪除自己。對方會立刻被登出；對方編輯過的頁面保留，但不再顯示編輯者"
@@ -137,14 +141,21 @@ export function createAuthResolvers({ db, sessions }) {
         return user ?? fail(`找不到帳號「${username}」`);
       },
 
+      async setEmail(_, { email, username }, context) {
+        const own = requireUser(context).username;
+        if (username != null && username !== own) requirePermission(context, 'MANAGE_USERS');
+        const user = await db.prepare('UPDATE users SET email = $2 WHERE username = $1 RETURNING *').get(username ?? own, email.trim());
+        return user ?? fail(`找不到帳號「${username}」`);
+      },
+
       ...withPermission('MANAGE_USERS', {
-        async createUser(_, { username, password, permissions, displayName }) {
+        async createUser(_, { username, password, permissions, displayName, email }) {
           checkPasswordStrength(password);
           const user = await db.prepare(`
-            INSERT INTO users (username, password_hash, permissions, display_name) VALUES ($1, $2, $3, $4)
+            INSERT INTO users (username, password_hash, permissions, display_name, email) VALUES ($1, $2, $3, $4, $5)
             ON CONFLICT (username) DO NOTHING
             RETURNING *
-          `).get(username, await hashPassword(password), normalizePermissions(permissions), displayName ?? '');
+          `).get(username, await hashPassword(password), normalizePermissions(permissions), displayName ?? '', (email ?? '').trim());
           return user ?? fail(`帳號「${username}」已經存在`);
         },
 

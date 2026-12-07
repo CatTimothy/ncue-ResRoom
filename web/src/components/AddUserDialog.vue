@@ -11,6 +11,7 @@ const emit = defineEmits(['created']);
 const empty = () => ({
   username: '',
   displayName: '',
+  email: '',
   password: '',
   permissions: Object.keys(PERMISSIONS).filter((permission) => permission !== 'MANAGE_USERS'),
 });
@@ -20,9 +21,9 @@ const { dialog, form, changed, busy, error, show, run } = useEditor(empty());
 const open = () => show(empty());
 
 const submit = () => run(async () => {
-  const user = await createUser(form);
+  const { user, notes } = await createUser(form);
   dialog.value.close();
-  emit('created', user);
+  emit('created', user, notes);
 });
 
 defineExpose({ open });
@@ -47,6 +48,11 @@ defineExpose({ open });
       <span>顯示名稱（選填）</span>
       <input v-model="form.displayName" maxlength="50" autocomplete="off" />
       <small>公開顯示在對方編輯過的頁面下方，對方可以自己修改。</small>
+    </label>
+    <label class="field">
+      <span>Email（選填）</span>
+      <input v-model.trim="form.email" type="email" maxlength="254" autocomplete="off" />
+      <small>不公開。啟用留言系統（Artalk）時，會用名稱、這個 Email 與初始密碼一起建立留言系統的帳號；有「網站設定」權限的帳號是留言系統的管理員。</small>
     </label>
     <label class="field">
       <span>初始密碼</span>

@@ -17,7 +17,7 @@ export default {
       type: 'text',
       format: 'url',
       label: 'Artalk 伺服器網址',
-      description: '例如 https://artalk.example.edu.tw。還沒填寫時不顯示留言區。記得在 Artalk 的「信任的網域」（ATK_TRUSTED_DOMAINS）加上這個網站的網址。',
+      description: '例如 https://artalk.example.edu.tw。還沒填寫時不顯示留言區。記得在 Artalk 的「信任的網域」（ATK_TRUSTED_DOMAINS）加上這個網站的網址。有設定 Email 的帳號登入網站時，會用同一組名稱、Email 與密碼同時登入 Artalk；要成為 Artalk 管理員，Artalk 的 ATK_ADMIN_USERS 要填入相同的資料。',
       default: '',
       maxLength: 200,
     },

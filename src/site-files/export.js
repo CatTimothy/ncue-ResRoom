@@ -137,8 +137,8 @@ export async function exportSiteFiles({ db, storage, parts = DEFAULT_PARTS }) {
   if (tables.daily_visits) entries.push({ name: 'visits.json', data: json(tables.daily_visits) });
   if (tables.users) {
     const users = [...tables.users].sort((a, b) => (a.username < b.username ? -1 : 1));
-    entries.push({ name: 'users.json', data: json(users.map(({ username, display_name, permissions, password_hash, disabled }) => ({
-      username, displayName: display_name, permissions, passwordHash: password_hash, disabled,
+    entries.push({ name: 'users.json', data: json(users.map(({ username, display_name, email, permissions, password_hash, disabled }) => ({
+      username, displayName: display_name, email, permissions, passwordHash: password_hash, disabled,
     }))) });
   }
   // 擴充功能的狀態 { 代號: { enabled, settings } }；沒有列出的視為啟用

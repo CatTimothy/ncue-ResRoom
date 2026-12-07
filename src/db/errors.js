@@ -8,6 +8,7 @@ const CONSTRAINT_MESSAGES = {
   theme_colors_check: '主題顏色必須是 #rrggbb 格式',
   users_username_check: 'username 須為 3 到 50 個英數字、點、底線或連字號',
   users_display_name_check: '顯示名稱不可超過 50 字元',
+  users_email_check: 'Email 的格式不正確',
   album_upload_links_album_id_fkey: '找不到這本相簿',
   pages_pkey: '這個網址已經有頁面了，請換一個',
   pages_slug_check: 'slug 僅可使用小寫英數字與連字號，且不可超過 100 字元',

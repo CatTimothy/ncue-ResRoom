@@ -3,6 +3,7 @@ import { nextTick, ref, useId, useTemplateRef } from 'vue';
 import { can } from '../lib/api.js';
 import ChangePasswordForm from './ChangePasswordForm.vue';
 import DisplayNameForm from './DisplayNameForm.vue';
+import EmailForm from './EmailForm.vue';
 import UserManager from './UserManager.vue';
 
 const titleId = useId();
@@ -27,6 +28,7 @@ defineExpose({ open });
         <button type="button" class="button button--small button--quiet" @click="dialog.close()">關閉</button>
       </div>
       <DisplayNameForm />
+      <EmailForm />
       <ChangePasswordForm />
       <UserManager v-if="can('MANAGE_USERS')" />
     </template>

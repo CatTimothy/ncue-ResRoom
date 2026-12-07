@@ -99,6 +99,9 @@ END $$;
 -- 顯示名稱：公開顯示在這個帳號編輯過的頁面下方；空字串表示沒有設定，不顯示
 ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name TEXT NOT NULL DEFAULT ''
   CONSTRAINT users_display_name_check CHECK (char_length(display_name) <= 50);
+-- Email：不公開，用來同時登入留言系統（Artalk）等外部服務；空字串表示沒有設定
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT NOT NULL DEFAULT ''
+  CONSTRAINT users_email_check CHECK (email = '' OR (char_length(email) <= 254 AND email ~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'));
 
 -- 停用的帳號不能登入，原本的登入狀態也立刻失效；資料與權限保留，可以再啟用
 ALTER TABLE users ADD COLUMN IF NOT EXISTS disabled BOOLEAN NOT NULL DEFAULT false;
@@ -575,15 +578,17 @@ BEGIN
   -- 頁面已經刪除，所以刪除帳號不會影響 pages.updated_by；寫入頁面前帳號要先就位
   IF jsonb_typeof(tables -> 'users') = 'array' THEN
     CREATE TEMP TABLE imported_users AS
-      SELECT username, password_hash, COALESCE(permissions, '{}') AS permissions, COALESCE(display_name, '') AS display_name
+      SELECT username, password_hash, COALESCE(permissions, '{}') AS permissions, COALESCE(display_name, '') AS display_name,
+        COALESCE(email, '') AS email, COALESCE(disabled, false) AS disabled
       FROM jsonb_populate_recordset(NULL::users, tables -> 'users');
     DELETE FROM sessions s USING users u, imported_users i
       WHERE s.username = u.username AND i.username = u.username AND i.password_hash IS DISTINCT FROM u.password_hash;
     DELETE FROM users WHERE username NOT IN (SELECT username FROM imported_users);
-    INSERT INTO users (username, password_hash, permissions, display_name)
-      SELECT username, password_hash, permissions, display_name FROM imported_users
+    INSERT INTO users (username, password_hash, permissions, display_name, email, disabled)
+      SELECT username, password_hash, permissions, display_name, email, disabled FROM imported_users
       ON CONFLICT (username) DO UPDATE
-      SET password_hash = EXCLUDED.password_hash, permissions = EXCLUDED.permissions, display_name = EXCLUDED.display_name;
+      SET password_hash = EXCLUDED.password_hash, permissions = EXCLUDED.permissions, display_name = EXCLUDED.display_name,
+        email = EXCLUDED.email, disabled = EXCLUDED.disabled;
     DROP TABLE imported_users;
   END IF;
 
@@ -625,7 +630,7 @@ DECLARE
   t RECORD;
 BEGIN
   FOR t IN SELECT * FROM (VALUES
-    ('users', ARRAY['display_name']),
+    ('users', ARRAY['display_name', 'email']),
     ('pages', ARRAY['title']),
     ('announcements', ARRAY['title', 'unit', 'contact_person', 'extension']),
     ('albums', ARRAY['name']),

@@ -6,14 +6,16 @@ import { useEditor } from '../composables/useEditor.js';
 const EMPTY = { currentPassword: '', newPassword: '', confirmation: '' };
 const { form, busy, error, reset, run } = useEditor(EMPTY);
 const success = ref('');
+const notes = ref([]); // 擴充功能（例如留言系統）的說明
 
 const submit = () => run(async () => {
   success.value = '';
+  notes.value = [];
   if (form.newPassword !== form.confirmation) {
     error.value = '兩次輸入的新密碼不一樣。';
     return;
   }
-  await changePassword(form);
+  notes.value = await changePassword(form);
   reset(EMPTY);
   success.value = '密碼已更改，其他裝置已登出。';
 });
@@ -38,6 +40,7 @@ const submit = () => run(async () => {
     </label>
     <p v-if="error" role="alert" class="notice notice--error">{{ error }}</p>
     <p v-if="success" role="status" class="notice">{{ success }}</p>
+    <p v-for="note in notes" :key="note" role="status" class="notice">{{ note }}</p>
     <div class="editor__actions">
       <button type="submit" class="button" :disabled="busy">{{ busy ? '處理中…' : '更改密碼' }}</button>
     </div>

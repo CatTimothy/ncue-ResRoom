@@ -145,6 +145,7 @@ export default {
 | `../../lib/api.js` 的 `can(權限)` | 目前的帳號有沒有這項權限，決定要不要顯示管理按鈕 |
 | `../../lib/api.js` 的 `searchList`、`deleter`、`sendFile`、`publish` | 可搜尋的清單查詢、依 id 刪除的 mutation、上傳單一檔案、內容改變後清除快取並顯示提示 |
 | `../../lib/siteConfig.js` 的 `isExtensionEnabled(key)` | 其他擴充功能是否啟用 |
+| `../../lib/authEvents.js` 的 `onAuthChange(listener)` | 帳號事件的通知，在 `index.js` 註冊：登入（`login`）、登出（`logout`）、更改自己的密碼（`passwordChange`）、新增帳號（`userCreate`），欄位見該檔的說明。可以用同一組密碼同步外部服務的帳號（參考 `artalk/session.js`），密碼不要保存。回傳一段文字時會顯示給操作的人看 |
 | `../../composables/useCachedItem.js`、`../../composables/usePagedList.js` | 有本地快取的單筆內容、可以載入更多的清單 |
 | `../../components/` | `EditorForm`、`EditorDialog`、`ListStatus`、`RichTextEditor`（文字編輯器）等元件 |
 

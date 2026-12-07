@@ -1,4 +1,5 @@
 import { ref } from 'vue';
+import { emitAuthChange } from './authEvents.js';
 import { cache } from './cache.js';
 import { SITE_DATA_URL } from './siteData.js';
 import { LIMIT_KEYS } from '../shared/limits.js';
@@ -34,6 +35,7 @@ export function publish(message) {
 function signedOut() {
   currentUser.value = null;
   publish();
+  emitAuthChange({ type: 'logout' });
 }
 
 function sessionExpired() {
@@ -203,7 +205,7 @@ export async function importSiteData(file, onProgress = () => {}) {
 }
 
 // 登入
-const USER_FIELDS = 'username displayName permissions usesDefaultPassword disabled';
+const USER_FIELDS = 'username displayName email permissions usesDefaultPassword disabled';
 
 export async function loadCurrentUser() {
   try {
@@ -224,6 +226,8 @@ export async function login(username, password) {
     { username, password },
   );
   publish('已登入');
+  // 密碼只傳給擴充功能這一次（例如同時登入留言系統），不會保存；不用等它們完成
+  emitAuthChange({ type: 'login', user: currentUser.value, password });
 }
 
 // 帳號：不影響網站內容，所以不清除快取
@@ -236,14 +240,20 @@ export async function changePassword({ currentPassword, newPassword }) {
   );
   // 更新「還在使用預設密碼」的警告
   currentUser.value = await query(`{ me { ${USER_FIELDS} } }`);
+  // 擴充功能（例如留言系統）一起更改密碼；回傳它們的說明，例如沒有一起更改的原因
+  return emitAuthChange({ type: 'passwordChange', user: currentUser.value, currentPassword, newPassword });
 }
 
-export const createUser = ({ username, displayName, password, permissions }) => query(
-  `mutation ($username: String!, $displayName: String, $password: String!, $permissions: [Permission!]!) {
-    createUser(username: $username, displayName: $displayName, password: $password, permissions: $permissions) { ${USER_FIELDS} }
-  }`,
-  { username, displayName, password, permissions },
-);
+/** 回傳 { user, notes }：notes 是擴充功能的說明（例如留言系統的帳號有沒有一起建立） */
+export async function createUser({ username, displayName, email = '', password, permissions }) {
+  const user = await query(
+    `mutation ($username: String!, $displayName: String, $email: String, $password: String!, $permissions: [Permission!]!) {
+      createUser(username: $username, displayName: $displayName, email: $email, password: $password, permissions: $permissions) { ${USER_FIELDS} }
+    }`,
+    { username, displayName, email, password, permissions },
+  );
+  return { user, notes: await emitAuthChange({ type: 'userCreate', user, password }) };
+}
 
 /** 更改顯示名稱；沒有 username 時改自己的。頁面下方的「最後編輯」會跟著變，所以要清除快取 */
 export async function setDisplayName(displayName, username = null) {
@@ -273,6 +283,17 @@ export const setUserDisabled = (username, disabled) => query(
 
 /** 對方編輯過的頁面不再顯示編輯者，所以要清除快取 */
 export const deleteUser = (username) => mutate('mutation ($username: String!) { deleteUser(username: $username) }', { username });
+
+export async function setEmail(email, username = null) {
+  const user = await mutate(
+    `mutation ($email: String!, $username: String) {
+      setEmail(email: $email, username: $username) { ${USER_FIELDS} }
+    }`,
+    { email, username },
+  );
+  if (user.username === currentUser.value?.username) currentUser.value = user;
+  return user;
+}
 
 export async function logout() {
   await query('mutation { logout }');

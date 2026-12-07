@@ -4,6 +4,7 @@ import { extensionSettings } from '../../lib/siteConfig.js';
 import { contentMissing, pageName } from '../../lib/page.js';
 import { themeMode } from '../../lib/theme.js';
 import { loadArtalk, serverUrl } from './client.js';
+import { artalkLoginError, artalkSession } from './session.js';
 
 // 每頁內容下方的 Artalk 留言區（擴充功能的 footer，由 App.vue 放在每頁底下）。
 // pageKey 是頁面的路徑（不含查詢字串），所以同一頁換了網址參數仍是同一串留言
@@ -60,7 +61,8 @@ async function mount() {
 }
 
 // 顯示與否、伺服器設定改變時重新建立；只是換頁時更新頁面並重新載入留言
-watch(() => [visible.value, settings.value.server, settings.value.site], ([show]) => {
+// 登入或登出網站後（session.js 同時登入或登出 Artalk），重新建立才會讀到新的登入狀態
+watch(() => [visible.value, settings.value.server, settings.value.site, artalkSession.value], ([show]) => {
   if (show) mount();
   else destroy();
 }, { immediate: true });
@@ -83,6 +85,7 @@ onBeforeUnmount(destroy);
   <section v-if="visible" class="page comments" aria-label="留言">
     <h2 class="comments__title">留言</h2>
     <p v-if="error" role="alert" class="notice notice--error">{{ error }}</p>
+    <p v-if="artalkLoginError" role="alert" class="notice notice--error">{{ artalkLoginError }}</p>
     <div ref="container"></div>
   </section>
 </template>

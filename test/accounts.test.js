@@ -138,6 +138,27 @@ test('display names can be set by the account itself or by user managers, and ar
   assert.equal(users.find((u) => u.username === 'name.editor').displayName, '李主任');
 });
 
+test('emails can be set by the account itself or by user managers, are checked and only visible to them', async () => {
+  const SET_EMAIL = 'mutation ($e: String!, $u: String) { setEmail(email: $e, username: $u) { username email } }';
+  const editor = await loginWith('mail.editor', ['MANAGE_PAGES']);
+  assert.equal((await gql('{ me { email } }', {}, editor)).data.me.email, '');
+
+  // 前後空白去掉；空字串表示清除
+  assert.deepEqual((await gql(SET_EMAIL, { e: '  editor@example.edu.tw ' }, editor)).data.setEmail, { username: 'mail.editor', email: 'editor@example.edu.tw' });
+  assert.equal((await gql('{ me { email } }', {}, editor)).data.me.email, 'editor@example.edu.tw');
+  for (const bad of ['not-an-email', 'a@b', 'a b@example.edu.tw', `${'a'.repeat(250)}@example.edu.tw`]) {
+    assert.equal((await gql(SET_EMAIL, { e: bad }, editor)).errors[0].message, 'Email 的格式不正確', bad);
+  }
+
+  // 改別人的需要 MANAGE_USERS；帳號管理員看得到
+  assert.equal((await gql(SET_EMAIL, { e: 'x@example.edu.tw', u: USER.username }, editor)).errors[0].extensions.code, 'FORBIDDEN');
+  assert.deepEqual((await gql(SET_EMAIL, { e: 'boss@example.edu.tw', u: 'mail.editor' })).data.setEmail, { username: 'mail.editor', email: 'boss@example.edu.tw' });
+  assert.equal((await gql('{ users { username email } }')).data.users.find((u) => u.username === 'mail.editor').email, 'boss@example.edu.tw');
+  assert.equal((await gql(SET_EMAIL, { e: '' }, editor)).data.setEmail.email, '');
+  // 沒有登入時不能改
+  assert.ok((await gql(SET_EMAIL, { e: 'x@example.edu.tw' }, {})).errors);
+});
+
 test('pages show the display name of whoever edited them last, never the username', async () => {
   const PAGE = '{ page(slug: "edited-by") { updatedBy } }';
   const save = (title, headers) => gql(SAVE_PAGE.replace('html }', 'html updatedBy }'), { slug: 'edited-by', title, content: 'c', format: 'MARKDOWN' }, headers);
@@ -185,7 +206,7 @@ test('users never expose the password hash', async () => {
   const columns = await app.db.prepare(`
     SELECT column_name FROM information_schema.columns WHERE table_name = 'users' ORDER BY ordinal_position
   `).all();
-  assert.deepEqual(columns.map((c) => c.columnName), ['username', 'password_hash', 'permissions', 'display_name', 'disabled']);
+  assert.deepEqual(columns.map((c) => c.columnName), ['username', 'password_hash', 'permissions', 'display_name', 'email', 'disabled']);
 });
 
 test('the web app knows every permission', () => {

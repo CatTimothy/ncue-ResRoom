@@ -24,9 +24,9 @@ load();
 // 在同一個視窗改了自己的顯示名稱時，清單也要更新
 watch(() => currentUser.value?.displayName, load);
 
-async function reloadWith(message) {
+async function reloadWith(message, notes = []) {
   await load();
-  success.value = message;
+  success.value = [message, ...notes].join(' ');
 }
 
 const busy = ref('');
@@ -92,7 +92,7 @@ const remove = (user) => confirmDelete(
     </ul>
     <p v-if="listError" role="alert" class="notice notice--error">{{ listError }}</p>
     <p v-if="success" role="status" class="notice">{{ success }}</p>
-    <AddUserDialog ref="addDialog" @created="reloadWith(`已新增 ${$event.username}，請對方登入後自行更改密碼。`)" />
+    <AddUserDialog ref="addDialog" @created="(user, notes) => reloadWith(`已新增 ${user.username}，請對方登入後自行更改密碼。`, notes)" />
     <EditPermissionsDialog ref="editDialog" @saved="reloadWith(`${$event.username} 已更新。`)" />
   </section>
 </template>

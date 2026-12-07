@@ -294,7 +294,10 @@ test('site data export parts: accounts with password hashes need MANAGE_USERS an
     await source.db.prepare("INSERT INTO daily_visits (day, visitors) VALUES ('2026-01-01', 5)").run();
     await target.db.prepare("INSERT INTO daily_visits (day, visitors) VALUES ('2026-02-02', 7)").run();
     await saveUser(source.db, 'editor.one', PASSWORD);
-    await source.db.prepare("UPDATE users SET permissions = '{MANAGE_PAGES}', display_name = '編輯一號' WHERE username = 'editor.one'").run();
+    await source.db.prepare("UPDATE users SET permissions = '{MANAGE_PAGES}', display_name = '編輯一號', email = 'one@example.edu.tw' WHERE username = 'editor.one'").run();
+    // 停用的帳號匯入後也是停用
+    await saveUser(source.db, 'retired.one', PASSWORD);
+    await source.db.prepare("UPDATE users SET disabled = true WHERE username = 'retired.one'").run();
     await saveUser(target.db, 'only.target', PASSWORD);
     const targetOnly = (await login('only.target', PASSWORD, target.base)).headers;
 
@@ -313,9 +316,10 @@ test('site data export parts: accounts with password hashes need MANAGE_USERS an
     const files = unzip(archive);
     assert.deepEqual([...files.keys()].sort(), ['site-data.json', 'users.json']);
     const users = JSON.parse(files.get('users.json').toString('utf8'));
-    assert.deepEqual(users.map(({ username, displayName, permissions }) => ({ username, displayName, permissions })), [
-      { username: USER.username, displayName: '', permissions: (await source.db.prepare('SELECT permissions FROM users WHERE username = $1').get(USER.username)).permissions },
-      { username: 'editor.one', displayName: '編輯一號', permissions: ['MANAGE_PAGES'] },
+    assert.deepEqual(users.map(({ username, displayName, email, permissions }) => ({ username, displayName, email, permissions })), [
+      { username: USER.username, displayName: '', email: '', permissions: (await source.db.prepare('SELECT permissions FROM users WHERE username = $1').get(USER.username)).permissions },
+      { username: 'editor.one', displayName: '編輯一號', email: 'one@example.edu.tw', permissions: ['MANAGE_PAGES'] },
+      { username: 'retired.one', displayName: '', email: '', permissions: (await source.db.prepare('SELECT permissions FROM users WHERE username = $1').get('retired.one')).permissions },
     ]);
     assert.match(users[1].passwordHash, /^scrypt\$/);
 
@@ -331,13 +335,16 @@ test('site data export parts: accounts with password hashes need MANAGE_USERS an
     await siteClient(target, targetAuth).gql(SAVE_PAGE, { slug: 'keep', title: '保留', content: 'x', format: 'MARKDOWN' });
     const imported = await fetch(`${target.base}/site-data`, { method: 'POST', headers: targetAuth, body: archive });
     assert.equal(imported.status, 200);
-    assert.deepEqual(await imported.json(), { users: 2 });
+    assert.deepEqual(await imported.json(), { users: 3 });
     // 只取代帳號：頁面與訪問人數維持原狀
     assert.equal(await pageCount(), 1);
     assert.deepEqual((await target.db.prepare('SELECT visitors FROM daily_visits').all()).map((row) => row.visitors), [7]);
     // 帳號整份取代：只在目標網站的帳號被刪除（登入也失效），來源的帳號用原本的密碼登入
-    assert.deepEqual((await target.db.prepare('SELECT username, display_name FROM users ORDER BY username').all()),
-      [{ username: USER.username, displayName: '' }, { username: 'editor.one', displayName: '編輯一號' }]);
+    assert.deepEqual((await target.db.prepare('SELECT username, display_name, email, disabled FROM users ORDER BY username').all()), [
+      { username: USER.username, displayName: '', email: '', disabled: false },
+      { username: 'editor.one', displayName: '編輯一號', email: 'one@example.edu.tw', disabled: false },
+      { username: 'retired.one', displayName: '', email: '', disabled: true },
+    ]);
     assert.equal((await siteClient(target, targetOnly).gql('{ me { username } }')).data.me, null);
     const editor = (await login('editor.one', PASSWORD, target.base)).headers;
     assert.deepEqual((await siteClient(target, editor).gql('{ me { permissions } }')).data.me.permissions, ['MANAGE_PAGES']);
@@ -355,7 +362,7 @@ test('site data export parts: accounts with password hashes need MANAGE_USERS an
     assert.match(await bad([{ ...users[0], passwordHash: 'plain-text' }]), /密碼雜湊/);
     assert.match(await bad([{ ...users[1] }]), /至少要有一個有帳號管理權限/);
     assert.match(await bad([users[0], users[0]]), /重複/);
-    assert.equal((await target.db.prepare('SELECT count(*)::int AS n FROM users').get()).n, 2);
+    assert.equal((await target.db.prepare('SELECT count(*)::int AS n FROM users').get()).n, 3); // 匯入失敗時帳號維持原狀
   } finally {
     await source.stop();
     await target.stop();

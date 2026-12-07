@@ -56,6 +56,7 @@ function userRows(users) {
       password_hash: user.passwordHash,
       permissions: normalizePermissions(Array.isArray(user.permissions) ? user.permissions : []),
       display_name: typeof user.displayName === 'string' ? user.displayName : '',
+      email: typeof user.email === 'string' ? user.email : '',
       disabled: user.disabled === true,
     };
   });
