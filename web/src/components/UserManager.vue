@@ -65,7 +65,7 @@ const remove = (user) => confirmDelete(
           {{ user.displayName ? `${user.displayName}（${user.username}）` : user.username }}<template v-if="user.username === currentUser?.username">（你）</template>
           <span v-if="user.disabled" class="tag">已停用</span>
           <span v-if="user.usesDefaultPassword" class="tag tag--warning">使用預設密碼</span><br />
-          <small>{{ permissionsText(user.permissions) }}</small>
+          <small>{{ user.email || '沒有 Email' }}・{{ permissionsText(user.permissions) }}</small>
         </div>
         <div v-if="user.username !== currentUser?.username" class="row-actions">
           <button
