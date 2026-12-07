@@ -287,3 +287,15 @@ test('site config rejects bad input', async () => {
   await rejects({ teachers: [{ ...teacher, extension: '1'.repeat(51) }] }, /分機/);
   await rejects({ teachers: Array(11).fill(teacher) }, /最多/);
 });
+
+test('the all-pages list can be put in the menu and is readable by everyone, also without JavaScript', async (t) => {
+  t.after(resetNavigation);
+  const saved = await saveNavigation({ utility: [{ service: 'HOME' }, { service: 'PAGES' }], main: [] });
+  assert.equal(saved.errors, undefined);
+  assert.deepEqual((await gql(NAVIGATION, {}, {})).data.navigation.utility.map((link) => link.service), ['HOME', 'PAGES']);
+
+  assert.equal((await gql('{ pages { slug } }', {}, {})).errors, undefined); // 不用登入
+  const { page } = await app.noscript.get('/pages');
+  assert.match(page.body, /<h1[^>]*>所有頁面<\/h1>/);
+  assert.doesNotMatch(await (await fetch(`${app.base}/robots.txt`)).text(), /Disallow: \/pages\$/);
+});

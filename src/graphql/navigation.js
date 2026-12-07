@@ -1,9 +1,10 @@
 import { EXTENSIONS } from '../extensions/index.js';
 import { enabledExtensionKeys } from '../extensions/state.js';
 import { withPermission } from '../lib/guards.js';
+import { CORE_SERVICES } from '../../web/src/shared/navigation.js';
 
 /** 選單可以連到的網站功能：首頁與每個擴充功能 */
-export const NAV_SERVICES = ['HOME', ...EXTENSIONS.map(({ key }) => key)];
+export const NAV_SERVICES = [...CORE_SERVICES, ...EXTENSIONS.map(({ key }) => key)];
 
 export const navigationTypeDefs = /* GraphQL */ `
   "頁首選單可以連到的網站功能：HOME 是首頁 /，其他是擴充功能（見 Extension）"
@@ -69,7 +70,7 @@ export async function writeNavigation(db, navigation) {
   const enabled = await enabledExtensionKeys(db);
   const listed = new Set([...navigation.utility, ...navigation.main].map((link) => link.service).filter(Boolean));
   const hidden = (await db.prepare('SELECT menu, service FROM navigation_links WHERE service IS NOT NULL ORDER BY position').all())
-    .filter(({ service }) => service !== 'HOME' && !enabled.has(service) && !listed.has(service));
+    .filter(({ service }) => !CORE_SERVICES.includes(service) && !enabled.has(service) && !listed.has(service));
   const links = Object.entries(MENUS).flatMap(([menu, key]) => [
     ...navigation[key],
     ...hidden.filter((link) => link.menu === menu).map(({ service }) => ({ service })),
@@ -85,7 +86,7 @@ export async function readNavigation(db) {
   const enabled = await enabledExtensionKeys(db);
   const result = { utility: [], main: [] };
   for (const { menu, service, slug, title, root } of await db.prepare(LIST).all()) {
-    if (service && service !== 'HOME' && !enabled.has(service)) continue;
+    if (service && !CORE_SERVICES.includes(service) && !enabled.has(service)) continue;
     result[MENUS[menu]].push({ service, page: slug ? { slug, title, root } : null });
   }
   return result;

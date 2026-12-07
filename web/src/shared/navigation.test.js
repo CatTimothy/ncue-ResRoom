@@ -30,7 +30,7 @@ test('編輯畫面列出還沒放進選單的功能與頁面，找不到的與�
   const rows = editorRows({ utility: ['HOME', 'page:gone', 'HOME'], main: ['page:a', 'HOME'] }, links);
   assert.deepEqual(rows.utility.map((link) => link.key), ['HOME']);
   assert.deepEqual(rows.main.map((link) => link.key), ['page:a']);
-  assert.deepEqual(rows.unused.map((link) => link.key), [...EXTENSION_METAS.map((meta) => meta.key), 'page:b']);
+  assert.deepEqual(rows.unused.map((link) => link.key), ['PAGES', ...EXTENSION_METAS.map((meta) => meta.key), 'page:b']);
 });
 
 test('移動連結：同一列換位置、換到另一列，或從選單移除', () => {

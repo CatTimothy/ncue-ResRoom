@@ -84,7 +84,7 @@ const isKey = (value) => /^[A-Z][A-Z0-9_]*$/.test(value ?? '');
 
 /** meta.js 的欄位 → [檢查, 說明]；每個欄位都要寫，沒有內容時寫 {} */
 const META_FIELDS = {
-  key: [(value) => isKey(value) && value !== 'HOME', '要是英文大寫、數字與底線，且不能是 HOME'],
+  key: [(value) => isKey(value) && !['HOME', 'PAGES'].includes(value), '要是英文大寫、數字與底線，且不能是 HOME、PAGES'],
   label: [(value) => typeof value === 'string' && value.trim() !== '', '要是名稱'],
   description: [(value) => typeof value === 'string', '要是文字'],
   path: [(value) => /^\/[a-z0-9]+(-[a-z0-9]+)*$/.test(value ?? ''), '要是第一層的網址，例如 /event-signup'],

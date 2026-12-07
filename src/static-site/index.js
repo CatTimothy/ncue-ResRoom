@@ -15,7 +15,7 @@ import { readNavigation } from '../graphql/navigation.js';
 import { renderPage } from '../lib/content.js';
 import { fail } from '../lib/errors.js';
 import {
-  articleBody, escape, excerpt, firstImage, HOME_CRUMB, html, latest, page, raw, textOf, urlsFor,
+  articleBody, emptyStatus, escape, excerpt, firstImage, HOME_CRUMB, html, latest, listMeta, page, raw, textOf, urlsFor,
 } from './template.js';
 
 export { textOf };
@@ -183,6 +183,24 @@ const contentPage = (item) => page(pagePath(item), item.title, (u) => html`
     ${articleBody(renderPage(item), u, ' article')}
   </div>`);
 
+/** 所有頁面的清單，對應 web/src/views/Pages.vue（所有人都能閱讀；管理選單的部分只在有 JavaScript 時出現） */
+const pagesIndex = (site) => ({
+  ...page('/pages', '所有頁面', (u) => html`
+  <div class="page">
+    <h1 class="stop">所有頁面</h1>
+    <ul class="document-list">
+      ${site.pages.map((item) => html`
+      <li>
+        <div class="document-list__main">
+          <a href="${u.to(pagePath(item))}">${item.title}</a>
+        </div>
+      </li>`)}
+    </ul>
+    ${!site.pages.length && emptyStatus('目前沒有頁面。')}
+  </div>`),
+  meta: listMeta('所有頁面', `${site.config.siteTitle}的所有頁面，共 ${site.pages.length} 頁。`, latest(site.pages.map((p) => p.updatedAt))),
+});
+
 // ---- 讀取資料與組合檔案 ----
 /** 網站設定、頁面、選單，以及啟用中的擴充功能各自的資料（site.data[代號]）與所有擴充功能的細項設定（site.settings[代號]） */
 async function loadSite(db, storage) {
@@ -254,6 +272,7 @@ const feedsOf = (site) => site.extensions.flatMap(({ key, label, path, staticSit
 const allPages = (site) => [
   { ...homePage(site), meta: homeMeta(site) },
   ...site.extensions.flatMap(({ key, staticSite }) => staticSite.pages(site, site.data[key])),
+  pagesIndex(site),
   ...site.pages.map((item) => ({ ...contentPage(item), meta: contentMeta(item) })),
 ];
 

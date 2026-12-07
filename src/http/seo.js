@@ -132,8 +132,6 @@ const robotsTxt = ({ site }, origin) => [
   ...contentSignalLines(site),
   'Allow: /',
   ...DISALLOW.map((path) => `Disallow: ${path}`),
-  // /pages 是所有頁面的管理清單，底下的 /pages/<網址> 是內容，要收錄
-  'Disallow: /pages$',
   '',
   ...(site.blockAiCrawlers ? [...AI_CRAWLERS.map((name) => `User-agent: ${name}`), 'Disallow: /', ''] : []),
   `Sitemap: ${origin}/sitemap.xml`,

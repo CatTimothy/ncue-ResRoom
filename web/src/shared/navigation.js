@@ -10,9 +10,13 @@ export const BUILT_IN_PAGES = {
   map: '位置圖',
 };
 
-/** 頁首選單可以連到的網站功能：首頁與每個擴充功能，對應 API 的 NavService；名稱也是這些頁面的標題 */
+/** 一定可以用的網站功能（不是擴充功能，不會停用） */
+export const CORE_SERVICES = ['HOME', 'PAGES'];
+
+/** 頁首選單可以連到的網站功能：首頁、所有頁面與每個擴充功能，對應 API 的 NavService；名稱也是這些頁面的標題 */
 export const SERVICES = {
   HOME: { to: '/', label: '首頁' },
+  PAGES: { to: '/pages', label: '所有頁面' },
   // 選單用 menuLabel（選填），沒有時用擴充功能的名稱
   ...Object.fromEntries(EXTENSION_METAS.map(({ key, path, label, menuLabel }) => [key, { to: path, label: menuLabel ?? label }])),
 };

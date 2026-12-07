@@ -5,7 +5,7 @@ import { can, deletePage, fetchPages, saveNavigation } from '../lib/api.js';
 import ItemStatus from '../components/ItemStatus.vue';
 import NavEditor from '../components/NavEditor.vue';
 import PageEditor from '../components/PageEditor.vue';
-import { linkInput, mapMenus, navigationKeys, pagePath, SERVICES } from '../shared/navigation.js';
+import { CORE_SERVICES, linkInput, mapMenus, navigationKeys, pagePath, SERVICES } from '../shared/navigation.js';
 import { rocDateTimeText } from '../shared/format.js';
 import { confirmDelete } from '../lib/page.js';
 import { isExtensionEnabled, navigation } from '../lib/siteConfig.js';
@@ -18,8 +18,8 @@ const { active: creating, close } = useEditMode('MANAGE_PAGES', 'new');
 const state = useCachedItem(() => 'pages', fetchPages);
 const { item: pages } = state;
 
-/** 可以放進選單、列在「網站功能」的：首頁與啟用中的擴充功能 */
-const services = computed(() => Object.keys(SERVICES).filter((key) => key === 'HOME' || isExtensionEnabled(key)));
+/** 可以放進選單、列在「網站功能」的：首頁、所有頁面與啟用中的擴充功能 */
+const services = computed(() => Object.keys(SERVICES).filter((key) => CORE_SERVICES.includes(key) || isExtensionEnabled(key)));
 
 const remove = (page) => confirmDelete(`確定要刪除頁面「${page.title}」嗎？`, () => deletePage(page.slug));
 
