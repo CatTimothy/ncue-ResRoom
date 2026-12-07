@@ -2,8 +2,8 @@
 import { computed, ref, watch } from 'vue';
 import { extensionSettings } from '../../lib/siteConfig.js';
 import { rocDateTimeText } from '../../shared/format.js';
-import { plainText, serverUrl } from './client.js';
-import { LATEST_TITLE } from './meta.js';
+import { artalkServer, plainText } from './client.js';
+import { artalkSiteName, LATEST_TITLE } from './meta.js';
 
 // 全站最新的留言，從 Artalk 的統計 API（GET /api/v2/stats/latest_comments）讀取。
 // API 文件沒有寫回傳的欄位，所以只用常見的欄位，缺少的就不顯示；內容一律當純文字
@@ -12,7 +12,9 @@ const comments = ref([]);
 const status = ref('loading'); // loading、ready、error、unset
 
 async function load() {
-  const { server, site, latestCount } = settings.value;
+  const { latestCount } = settings.value;
+  const site = artalkSiteName(settings.value);
+  const server = artalkServer(settings.value);
   if (!server) {
     status.value = 'unset';
     return;
@@ -21,7 +23,7 @@ async function load() {
   try {
     const params = new URLSearchParams({ limit: String(latestCount) });
     if (site) params.set('site_name', site);
-    const response = await fetch(`${serverUrl(server)}/api/v2/stats/latest_comments?${params}`);
+    const response = await fetch(`${server}/api/v2/stats/latest_comments?${params}`);
     if (!response.ok) throw new Error(String(response.status));
     const { data } = await response.json();
     comments.value = (Array.isArray(data) ? data : []).map((item) => ({
@@ -38,7 +40,7 @@ async function load() {
   }
 }
 
-watch(() => [settings.value.server, settings.value.site, settings.value.latestCount], load, { immediate: true });
+watch(() => [artalkServer(settings.value), settings.value.site, settings.value.latestCount], load, { immediate: true });
 
 /** 只連到本站的頁面（pageKey 是頁面的路徑） */
 const isLocal = (key) => /^\/(?!\/)/.test(key);

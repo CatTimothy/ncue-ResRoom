@@ -1,6 +1,12 @@
 /** /comments 頁的標題；擴充功能本身叫「留言系統（Artalk）」 */
 export const LATEST_TITLE = '最新留言';
 
+/** 內建 Artalk 的站點名稱：固定不變，網站標題改了留言也不會分到另一個站點 */
+export const EMBEDDED_SITE = '本站';
+
+/** 擴充功能設定 → Artalk 的站點名稱：有填寫時用填寫的，內建時預設 EMBEDDED_SITE，外部時用 Artalk 的預設站點（undefined） */
+export const artalkSiteName = (settings) => settings.site || (settings.mode === 'embedded' ? EMBEDDED_SITE : undefined);
+
 /** Artalk 上的名稱：顯示名稱，沒有時用帳號。伺服器同步帳號（src/extensions/artalk/sync.js）與網站預填留言欄位共用 */
 export const artalkName = (user) => user.displayName || user.username;
 
@@ -16,27 +22,43 @@ export default {
   // 留言的審核、刪除在 Artalk 自己的後台，這裡不需要權限
   permissions: {},
   settings: {
+    // 內建：由本網站下載並執行 Artalk（src/extensions/artalk/embedded.js），經 /artalk 提供；外部：連到另外架設的 Artalk
+    mode: {
+      type: 'select',
+      label: '執行方式',
+      description: '內建時由本網站下載並執行 Artalk，留言存在網站的資料庫，帳號自動同步，不用填寫下面的伺服器與管理員。已經另外架設 Artalk 時選外部。',
+      options: { embedded: '內建（由本網站執行）', external: '外部的 Artalk 伺服器' },
+      default: 'embedded',
+    },
+    port: {
+      type: 'number',
+      label: '內建 Artalk 的連接埠',
+      description: '只在這台主機內部使用（127.0.0.1），和其他程式衝突時再改。',
+      default: 23366,
+      min: 1024,
+      max: 65535,
+    },
     server: {
       type: 'text',
       format: 'url',
-      label: 'Artalk 伺服器網址',
-      description: '例如 https://artalk.example.edu.tw。還沒填寫時不顯示留言區。記得在 Artalk 的「信任的網域」（ATK_TRUSTED_DOMAINS）加上這個網站的網址。有設定 Email 的帳號登入網站時，會用同一組名稱、Email 與密碼同時登入 Artalk。',
+      label: '外部 Artalk 伺服器網址',
+      description: '只在執行方式是外部時使用。例如 https://artalk.example.edu.tw。還沒填寫時不顯示留言區。記得在 Artalk 的「信任的網域」（ATK_TRUSTED_DOMAINS）加上這個網站的網址。有設定 Email 的帳號登入網站時，會用同一組名稱、Email 與密碼同時登入 Artalk。',
       default: '',
       maxLength: 200,
     },
     // Artalk 管理員的帳號：伺服器用它登入 Artalk 取得管理員權杖，同步網站的帳號（src/extensions/artalk/sync.js）
     adminName: {
       type: 'text',
-      label: 'Artalk 管理員名稱',
-      description: '用來同步帳號的 Artalk 管理員：新增帳號時一起建立（有「網站設定」權限的是 Artalk 管理員）、改密碼、名稱與 Email 時一起改，登入時密碼對不上也會改成一樣。建議在 Artalk 另外建立一個專用的管理員。三項都留空時只同時登入，不同步帳號。',
+      label: '外部 Artalk 管理員名稱',
+      description: '只在執行方式是外部時使用。用來同步帳號的 Artalk 管理員：新增帳號時一起建立（有「網站設定」權限的是 Artalk 管理員）、改密碼、名稱與 Email 時一起改，登入時密碼對不上也會改成一樣。建議在 Artalk 另外建立一個專用的管理員。三項都留空時只同時登入，不同步帳號。',
       default: '',
       maxLength: 100,
     },
-    adminEmail: { type: 'text', label: 'Artalk 管理員 Email', description: '', default: '', maxLength: 254 },
+    adminEmail: { type: 'text', label: '外部 Artalk 管理員 Email', description: '', default: '', maxLength: 254 },
     adminPassword: {
       type: 'text',
       secret: true,
-      label: 'Artalk 管理員密碼',
+      label: '外部 Artalk 管理員密碼',
       description: '只存在伺服器，不會公開，也不會匯出。',
       default: '',
       maxLength: 200,
@@ -60,7 +82,7 @@ export default {
     site: {
       type: 'text',
       label: 'Artalk 站點名稱',
-      description: 'Artalk 後台裡這個網站的名稱；留空時使用 Artalk 的預設站點。',
+      description: 'Artalk 後台裡這個網站的名稱；留空時，內建的用「本站」，外部的用 Artalk 的預設站點。',
       default: '',
       maxLength: 100,
     },

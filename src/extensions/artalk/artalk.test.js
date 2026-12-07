@@ -12,9 +12,11 @@ test('the Artalk server must be an http(s) URL; empty means comments are off', a
   assert.equal(defaults.server, '');
   assert.equal(defaults.onPage, true);
   assert.equal(defaults.onHome, false);
+  assert.equal(defaults.mode, 'embedded');
+  assert.equal(defaults.port, 23366);
 
-  assert.equal((await save({ server: 'javascript:alert(1)' })).errors[0].message, '「Artalk 伺服器網址」須為 http:// 或 https:// 開頭的網址');
-  assert.equal((await save({ server: 'artalk.example.edu.tw' })).errors[0].message, '「Artalk 伺服器網址」須為 http:// 或 https:// 開頭的網址');
+  assert.equal((await save({ server: 'javascript:alert(1)' })).errors[0].message, '「外部 Artalk 伺服器網址」須為 http:// 或 https:// 開頭的網址');
+  assert.equal((await save({ server: 'artalk.example.edu.tw' })).errors[0].message, '「外部 Artalk 伺服器網址」須為 http:// 或 https:// 開頭的網址');
   assert.equal((await save({ site: 'x'.repeat(101) })).errors[0].message, '「Artalk 站點名稱」的值不正確');
 
   const saved = await save({ server: 'https://artalk.example.edu.tw/', site: '資源教室' });
@@ -102,7 +104,7 @@ test('accounts are created, logged in and kept in sync on Artalk with the API to
     await save({ server: '', ...NO_ADMIN });
     artalk.close();
   });
-  await save({ server: `${artalk.url}/`, ...NO_ADMIN });
+  await save({ mode: 'external', server: `${artalk.url}/`, ...NO_ADMIN });
 
   // 沒有 API 權杖：不能建立帳號，第一次登入時也只能試著登入
   const first = await account(CREATE, { u: 'teacher', p: 'teacher-password-1', e: 'teacher@example.edu.tw', r: [] });
@@ -168,7 +170,7 @@ test('the Artalk login is kept with the site session and handed back by me', asy
     await save({ server: '', ...NO_ADMIN });
     artalk.close();
   });
-  await save({ server: artalk.url, ...ADMIN });
+  await save({ mode: 'external', server: artalk.url, ...ADMIN });
   await account(CREATE, { u: 'keeper', p: 'keeper-password-1', e: 'keeper@example.edu.tw', r: [] });
   const signedIn = await login('keeper', 'keeper-password-1');
   const me = await account('{ me { username } }', {}, signedIn.headers);
@@ -188,7 +190,7 @@ test('synced accounts get the badge from the settings; empty text keeps the badg
     artalk.close();
   });
   assert.equal((await save({ badgeColor: 'red' })).errors[0].message, '「徽章顏色」須為 #rrggbb 格式的顏色');
-  await save({ server: artalk.url, ...ADMIN, adminBadge: '資源教室', userBadge: '', badgeColor: '#aa3300' });
+  await save({ mode: 'external', server: artalk.url, ...ADMIN, adminBadge: '資源教室', userBadge: '', badgeColor: '#aa3300' });
 
   await account(CREATE, { u: 'badge.admin', p: 'badge-password-12', e: 'badge.admin@example.edu.tw', r: ['MANAGE_SITE_CONFIG'] });
   await account(CREATE, { u: 'badge.user', p: 'badge-password-12', e: 'badge.user@example.edu.tw', r: [] });
@@ -212,7 +214,7 @@ test('each account can have its own badge, which wins over the default and is ap
     artalk.close();
   });
   const SET = 'mutation ($u: String!, $n: String!, $c: String!) { setArtalkBadge(username: $u, name: $n, color: $c) }';
-  await save({ server: artalk.url, ...ADMIN, userBadge: '老師', badgeColor: '#0083ff' });
+  await save({ mode: 'external', server: artalk.url, ...ADMIN, userBadge: '老師', badgeColor: '#0083ff' });
   await account(CREATE, { u: 'own.badge', p: 'own-badge-password', e: 'own.badge@example.edu.tw', r: [] });
   const [user] = artalk.users;
   assert.equal(user.badge_name, '老師');

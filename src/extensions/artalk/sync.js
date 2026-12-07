@@ -2,6 +2,7 @@
 // 新增帳號時建立、改密碼時一起改、改名稱或 Email 時一起改；登入網站時用同一組密碼取得 Artalk 的權杖交給瀏覽器。
 // 管理員的密碼與權杖只存在伺服器，不會傳到瀏覽器。Artalk 的 API 見 https://artalk.js.org/http-api.html
 import { artalkName } from '../../../web/src/extensions/artalk/meta.js';
+import { resolveArtalkSettings } from './embedded.js';
 
 const TIMEOUT_MS = 5000; // Artalk 沒有回應時不要拖住網站的登入
 
@@ -113,7 +114,8 @@ async function updateBadge(db, settings, user, fetchImpl) {
 }
 
 /** 帳號管理員改了某個帳號的徽章（./badges.js）：立刻套用到 Artalk，回傳說明 */
-export async function applyBadge(db, settings, user, fetchImpl) {
+export async function applyBadge(db, rawSettings, user, fetchImpl) {
+  const settings = resolveArtalkSettings(db, rawSettings);
   if (!settings.server || !user.email || !hasAdmin(settings)) return '已儲存，對方設定 Email 並登入網站後套用到留言系統。';
   try {
     return (await updateBadge(db, settings, user, fetchImpl)) || '已儲存。';
@@ -189,7 +191,9 @@ const NO_ADMIN = '沒有設定 Artalk 管理員的帳號';
  * 處理網站的帳號事件（src/lib/auth-sync.js），回傳 { note, session }：
  * note 是給操作的人看的說明；session 交給瀏覽器並跟著網站的登入狀態保存（登入、改密碼時是 { token, user }；失敗時是 { error }，沒有 Email 時是 {}，瀏覽器改預填留言欄位）
  */
-export async function onAuthChange(event, { db, settings, fetchImpl }) {
+export async function onAuthChange(event, { db, settings: rawSettings, fetchImpl }) {
+  // 內建的 Artalk 用它自己的內部網址與管理員（./embedded.js）
+  const settings = resolveArtalkSettings(db, rawSettings);
   if (!settings.server) return {};
   const { user } = event;
   try {

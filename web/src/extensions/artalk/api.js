@@ -8,3 +8,6 @@ export const setArtalkBadge = (username, name, color) => query(
   'mutation ($username: String!, $name: String!, $color: String!) { setArtalkBadge(username: $username, name: $name, color: $color) }',
   { username, name, color },
 );
+
+/** 內建 Artalk 的狀態（src/extensions/artalk/status.js） */
+export const fetchArtalkStatus = () => query('{ artalkStatus { status message version log } }');

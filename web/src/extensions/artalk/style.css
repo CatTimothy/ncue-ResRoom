@@ -58,3 +58,22 @@
     grid-column: 1 / -1;
   }
 }
+
+/* 擴充功能設定視窗裡的「內建 Artalk 的狀態」 */
+.artalk-status {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.artalk-status h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+
+.artalk-status__log {
+  max-height: 12rem;
+  overflow: auto;
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+}

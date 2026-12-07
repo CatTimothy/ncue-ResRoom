@@ -9,17 +9,33 @@ import { createRequestGuard } from './http/request-guard.js';
 import { createSiteDataHandler, SITE_DATA_PATH } from './http/site-data.js';
 import { createStaticHandler } from './http/static.js';
 import { createStaticSiteHandler, STATIC_SITE_PATH } from './http/static-site.js';
+import { respond } from './http/respond.js';
 import { createSessions } from './lib/sessions.js';
 import { createStorage } from './lib/storage.js';
+import { EXTENSIONS } from './extensions/index.js';
+import { isExtensionEnabled } from './extensions/state.js';
 
-export async function createApp({ databaseUrl, dataDir, publicDir = null, production = false, allowedOrigins = [], siteUrl = null }) {
+/**
+ * services：啟動擴充功能的背景程式（例如內建的 Artalk）；src/server.js 會開啟，測試預設不開
+ */
+export async function createApp({ databaseUrl, dataDir, publicDir = null, production = false, allowedOrigins = [], siteUrl = null, services = false }) {
   const db = await openDb(databaseUrl);
   const storage = createStorage({ db, dataDir });
   const sessions = createSessions({ db, production });
 
   // 沒有 JavaScript 時看到的頁面：啟動時先產生，內容改變後自動重新產生
   const noscript = createNoscriptPages({ db, storage });
-  const onContentChange = () => noscript.invalidate();
+  // 擴充功能自己處理的網址（index.js 的 http 欄位），例如 /artalk
+  const extensionHttp = EXTENSIONS.filter((extension) => extension.http).map((extension) => ({
+    extension,
+    prefix: extension.http.prefix,
+    ...extension.http.create({ db, dataDir, databaseUrl, siteUrl, allowedOrigins, services }),
+  }));
+  // 設定（例如啟用、停用擴充功能）也算內容改變，擴充功能的背景程式依新的設定調整
+  const onContentChange = () => {
+    noscript.invalidate();
+    for (const handler of extensionHttp) handler.refresh?.();
+  };
   if (publicDir) noscript.refresh();
 
   const graphql = createGraphQLHandler({ db, storage, sessions, production, allowedOrigins, onContentChange });
@@ -32,7 +48,12 @@ export async function createApp({ databaseUrl, dataDir, publicDir = null, produc
   const serveSeo = createSeoHandler({ noscript, siteUrl });
 
   async function handle(req, res) {
-    const { pathname, searchParams } = new URL(req.url, 'http://localhost');
+    const { pathname, search, searchParams } = new URL(req.url, 'http://localhost');
+    for (const { extension, prefix, handle: handleExtension } of extensionHttp) {
+      if (pathname !== prefix && !pathname.startsWith(`${prefix}/`)) continue;
+      if (!(await isExtensionEnabled(db, extension.key))) return respond(res, 404, 'Not found');
+      return handleExtension(req, res, pathname.slice(prefix.length) || '/', search);
+    }
     // 輸出與匯入的檔案很大，自己檢查權限與來源，不經過一般請求的大小限制
     if (pathname === SITE_DATA_PATH) return siteData(req, res);
     if (pathname === STATIC_SITE_PATH) return staticSite(req, res);
@@ -57,7 +78,13 @@ export async function createApp({ databaseUrl, dataDir, publicDir = null, produc
   // 照片不限大小，預設的 5 分鐘不夠上傳大檔
   server.requestTimeout = 60 * 60 * 1000;
 
-  server.on('close', () => noscript.stop());
+  server.on('close', () => {
+    noscript.stop();
+    for (const handler of extensionHttp) handler.stop?.();
+  });
 
-  return { server, db, noscript };
+  /** 停止擴充功能的背景程式（例如內建的 Artalk），等它們結束 */
+  const stopServices = () => Promise.all(extensionHttp.map((handler) => handler.stop?.()));
+
+  return { server, db, noscript, stopServices };
 }

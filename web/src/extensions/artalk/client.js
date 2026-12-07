@@ -4,6 +4,9 @@ const loading = new Map();
 /** 伺服器網址去掉結尾的 / */
 export const serverUrl = (server) => server.replace(/\/+$/, '');
 
+/** 擴充功能設定 → 瀏覽器使用的 Artalk 網址：內建時是本站的 /artalk（src/extensions/artalk/proxy.js），外部時是設定的網址；沒有時是空字串 */
+export const artalkServer = (settings) => (settings.mode === 'embedded' ? `${window.location.origin}/artalk` : serverUrl(settings.server));
+
 function addStylesheet(href) {
   if (document.querySelector(`link[data-artalk="${CSS.escape(href)}"]`)) return;
   const link = document.createElement('link');

@@ -310,6 +310,16 @@ npm run extensions:new -- event-signup --label 活動報名
 
 檔案結構、每個欄位、GraphQL 與靜態頁面的寫法見 [擴充功能開發說明](docs/extensions.md)。
 
+### 留言系統（Artalk）
+
+預設是「內建」：網站啟動時自動下載 [Artalk](https://artalk.js.org)（版本與 SHA-256 固定在 `src/extensions/artalk/install.js`），由網站啟動與管理，經 `/artalk` 提供，和網站同一個網域，不用另外架設。
+
+- 留言存在網站的 PostgreSQL，資料表前綴 `atk_`，跟著資料庫一起備份。
+- 第一次啟動時產生 `DATA_DIR/artalk/secrets.json`（Artalk 的 APP_KEY 與同步帳號用的管理員），要和 `DATA_DIR` 一起備份；遺失後已登入的留言者要重新登入。
+- 網站帳號自動同步到 Artalk：有「網站設定」權限的帳號是 Artalk 管理員，以網站帳號登入後，在留言區的選單開啟 Artalk 後台審核留言。
+- 主機不能連到 GitHub 時，先在能連線的環境執行 `npm run artalk:install`，再把 `DATA_DIR/artalk/bin` 複製過去。狀態與錯誤訊息在「網站設定 → 擴充功能 → 留言系統的設定」。
+- 已經另外架設 Artalk 時，執行方式選「外部」並填寫伺服器網址與管理員帳號。升級前已經填了外部伺服器的網站會自動維持外部。
+
 ## 發布與更新
 
 推送 `v1.2.3` 標籤時，GitHub Actions 會測試、建置、用 GPG 簽章並發布。網站主機用 `npm run update` 檢查簽章並更新，也可以排程自動執行。設定方式見 [發布與自動更新](docs/release.md)。

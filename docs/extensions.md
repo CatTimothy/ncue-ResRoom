@@ -177,6 +177,7 @@ export default {
 | `createResolvers` | 函式的陣列，收到 `{ db, storage, sessions }`，回傳 resolver |
 | `passiveMutations` | 不會改變公開內容的 mutation 名稱，沒有時寫 `[]`，例如計算瀏覽人次。其他 mutation 執行後會重新產生沒有 JavaScript 時的頁面 |
 | `staticSite` | 沒有 JavaScript 時的頁面與靜態網站，見下一節 |
+| `http`（選填） | `{ prefix, create(deps) }`：擴充功能自己處理 `prefix` 底下的所有請求（不經過 GraphQL 的檢查），例如留言系統的 `/artalk`（`artalk/http.js`）。`create` 收到 `{ db, dataDir, databaseUrl, siteUrl, allowedOrigins, services }`，回傳 `{ handle(req, res, path, search), refresh?(), stop?() }`；`services` 為 `true` 時才可以啟動背景程式（`npm run dev`、`npm start`，測試時是 `false`）。`refresh` 在設定或內容改變後呼叫，`stop` 在網站結束時呼叫。擴充功能停用時，這些網址回應 404，`prefix` 也要加進 `web/src/shared/reservedPaths.js` |
 | `onAuthChange`（選填） | `async (event, { db, settings }) => ({ note, session })`：帳號事件（登入、改密碼、新增帳號、改名稱或 Email，見 `src/lib/auth-sync.js`），可以同步外部服務的帳號，參考 `artalk/sync.js`。密碼只在事件裡傳這一次，不要保存。`note` 顯示給操作的人看，`session` 在登入時交給網站上同一個擴充功能。只有啟用的擴充功能會收到 |
 
 ### GraphQL

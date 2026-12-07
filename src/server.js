@@ -4,12 +4,13 @@ import { findOffice, OFFICE_HINT } from './lib/office.js';
 import { DEFAULT_USER, defaultPasswordUsers, ensureDefaultUser } from './lib/password.js';
 
 // 啟動時的檢查（資料庫、上傳資料夾的權限）失敗就直接結束，不要等到使用時才出錯
-const { server, db } = await createApp({
+const { server, db, stopServices } = await createApp({
   databaseUrl: process.env.DATABASE_URL,
   dataDir: process.env.DATA_DIR || './data',
   publicDir: fileURLToPath(new URL('../public', import.meta.url)),
   production: process.env.NODE_ENV === 'production',
   siteUrl: process.env.SITE_URL || null,
+  services: true,
   allowedOrigins: (process.env.CORS_ORIGINS || '').split(',').map((origin) => origin.trim()).filter(Boolean),
 }).catch((error) => {
   console.error(`無法啟動：${error.message}`);
@@ -25,6 +26,15 @@ if (unsafeUsers.length) console.warn(`警告：以下帳號還在使用預設密
 findOffice().then((found) => {
   if (!found) console.warn(`提醒：找不到 LibreOffice，內文的 Word 文件無法預覽（PDF 不受影響）。${OFFICE_HINT}；安裝在其他位置時用環境變數 SOFFICE_PATH 指定 soffice 的路徑，安裝後重新啟動伺服器。`);
 });
+
+// 結束時一起停止背景程式（例如內建的 Artalk），不要留下沒人管的程式
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.once(signal, async () => {
+    server.close();
+    await stopServices();
+    process.exit(0);
+  });
+}
 
 const port = Number(process.env.PORT) || 4000;
 server.listen(port, () => console.log(`網站：http://localhost:${port}/，GraphQL API：http://localhost:${port}/graphql`));

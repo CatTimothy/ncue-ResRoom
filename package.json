@@ -17,6 +17,7 @@
     "test": "node --env-file-if-exists=.env --test 'test/**/*.test.js' 'src/**/*.test.js'",
     "update": "node --env-file-if-exists=.env src/scripts/update.js",
     "create-user": "node --env-file-if-exists=.env src/scripts/create-user.js",
+    "artalk:install": "node --env-file-if-exists=.env src/scripts/artalk-install.js",
     "seed-content": "node --env-file-if-exists=.env src/scripts/seed-content.js",
     "extensions:new": "node src/scripts/extensions.js new",
     "extensions:sync": "node src/scripts/extensions.js sync"

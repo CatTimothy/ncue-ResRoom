@@ -465,6 +465,10 @@ CREATE TABLE IF NOT EXISTS extensions (
 -- 細項設定（各擴充功能 meta.js 的 settings）；沒有記錄的用預設值
 ALTER TABLE extensions ADD COLUMN IF NOT EXISTS settings JSONB NOT NULL DEFAULT '{}';
 
+-- 留言系統（Artalk）新增「執行方式」（預設內建）之前，已經填了外部伺服器的網站繼續使用外部的
+UPDATE extensions SET settings = settings || '{"mode": "external"}'
+  WHERE key = 'ARTALK' AND COALESCE(settings ->> 'server', '') <> '' AND NOT settings ? 'mode';
+
 -- 啟用時，頁首選單沒有這項功能就加到主選單的最後
 CREATE OR REPLACE FUNCTION set_extension_enabled(ext TEXT, on_off BOOLEAN) RETURNS VOID LANGUAGE plpgsql AS $$
 BEGIN

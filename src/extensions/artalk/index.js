@@ -4,12 +4,16 @@ import meta from '../../../web/src/extensions/artalk/meta.js';
 import staticSite from './static.js';
 import { onAuthChange } from './sync.js';
 import { badgesTypeDefs, createBadgesResolvers } from './badges.js';
+import { createStatusResolvers, statusTypeDefs } from './status.js';
+import http from './http.js';
 
 export default {
   ...meta,
-  typeDefs: [badgesTypeDefs],
-  createResolvers: [createBadgesResolvers],
+  typeDefs: [badgesTypeDefs, statusTypeDefs],
+  createResolvers: [createBadgesResolvers, createStatusResolvers],
   passiveMutations: ['setArtalkBadge'],
   staticSite,
   onAuthChange,
+  // 內建的 Artalk：/artalk 的反向代理與程式管理（./embedded.js）
+  http,
 };

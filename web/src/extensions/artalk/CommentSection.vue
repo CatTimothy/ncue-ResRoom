@@ -3,7 +3,8 @@ import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 
 import { extensionSettings } from '../../lib/siteConfig.js';
 import { contentMissing, pageName } from '../../lib/page.js';
 import { themeMode } from '../../lib/theme.js';
-import { loadArtalk, serverUrl } from './client.js';
+import { artalkServer, loadArtalk } from './client.js';
+import { artalkSiteName } from './meta.js';
 import { artalkLoginError, artalkSession } from './session.js';
 
 // 每頁內容下方的 Artalk 留言區（擴充功能的 footer，由 App.vue 放在每頁底下）。
@@ -25,7 +26,7 @@ const settings = computed(() => extensionSettings('ARTALK'));
 const visible = computed(() => {
   const setting = SETTING_OF[props.route.meta.contentType];
   const editing = 'edit' in props.route.query || 'new' in props.route.query; // 編輯畫面不顯示
-  return Boolean(settings.value.server && setting && settings.value[setting] && !editing && !contentMissing.value);
+  return Boolean(artalkServer(settings.value) && setting && settings.value[setting] && !editing && !contentMissing.value);
 });
 
 const container = useTemplateRef('container');
@@ -42,15 +43,15 @@ function destroy() {
 async function mount() {
   destroy();
   error.value = '';
-  const { server, site } = settings.value;
+  const server = artalkServer(settings.value);
   try {
     const Artalk = await loadArtalk(server);
     await nextTick();
     if (!visible.value || !container.value) return; // 載入期間換了頁
     artalk = Artalk.init({
       el: container.value,
-      server: serverUrl(server),
-      site: site || undefined,
+      server,
+      site: artalkSiteName(settings.value),
       locale: 'zh-TW',
       darkMode: themeMode.value === 'dark',
       ...pageInfo(),
@@ -62,7 +63,7 @@ async function mount() {
 
 // 顯示與否、伺服器設定改變時重新建立；只是換頁時更新頁面並重新載入留言
 // 登入或登出網站後（session.js 同時登入或登出 Artalk），重新建立才會讀到新的登入狀態
-watch(() => [visible.value, settings.value.server, settings.value.site, artalkSession.value], ([show]) => {
+watch(() => [visible.value, artalkServer(settings.value), settings.value.site, artalkSession.value], ([show]) => {
   if (show) mount();
   else destroy();
 }, { immediate: true });
