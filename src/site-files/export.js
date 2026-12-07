@@ -143,7 +143,7 @@ export async function exportSiteFiles({ db, storage, parts = DEFAULT_PARTS }) {
       username, displayName: display_name, email, permissions, passwordHash: password_hash, disabled,
     }))) });
   }
-  // 擴充功能的狀態 { 代號: { enabled, settings } }；沒有列出的視為啟用。API 權杖等 secret 的設定不匯出
+  // 擴充功能的狀態 { 代號: { enabled, settings } }；沒有列出的視為啟用。密碼等 secret 的設定不匯出
   if (tables.extensions) {
     entries.push({ name: 'extensions.json', data: json(Object.fromEntries(tables.extensions.map(({ key, enabled, settings }) => [
       key, { enabled, settings: withoutSecrets(EXTENSIONS.find((extension) => extension.key === key), settings) },

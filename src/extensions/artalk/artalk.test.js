@@ -32,7 +32,7 @@ test('the latest comments page explains that comments need JavaScript', async ()
   assert.match(page.body, /需要啟用瀏覽器的 JavaScript/);
 });
 
-/** 假的 Artalk 伺服器：記住使用者，管理 API 要用 API 權杖 admin-token */
+/** 假的 Artalk 伺服器：記住使用者；管理員「網站同步」登入後拿到 admin-token，管理 API 要用它 */
 async function fakeArtalk() {
   const users = [];
   const server = createServer(async (req, res) => {
@@ -42,10 +42,14 @@ async function fakeArtalk() {
     const url = new URL(req.url, 'http://localhost');
     const reply = (status, value) => res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(value));
     if (req.method === 'POST' && url.pathname === '/api/v2/user/access_token') {
+      if (data.name === '網站同步' && data.email === 'sync@example.edu.tw') {
+        server.adminLogins = (server.adminLogins ?? 0) + 1;
+        return data.password === 'sync-password' ? reply(200, { token: server.adminToken, user: { is_admin: true } }) : reply(400, { msg: '密碼錯誤' });
+      }
       const user = users.find((item) => item.email === data.email && item.name === data.name && item.password === data.password);
       return user ? reply(200, { token: `token-${user.id}`, user: { id: user.id, name: user.name, email: user.email, is_admin: user.is_admin } }) : reply(400, { msg: '密碼錯誤' });
     }
-    if (req.headers.authorization !== 'Bearer admin-token') return reply(401, { msg: 'unauthorized' });
+    if (req.headers.authorization !== `Bearer ${server.adminToken}`) return reply(401, { msg: 'unauthorized' });
     if (req.method === 'GET' && url.pathname === '/api/v2/users/all') {
       return reply(200, { users: users.filter((item) => item.email.includes(url.searchParams.get('search'))) });
     }
@@ -64,6 +68,7 @@ async function fakeArtalk() {
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   server.users = users;
+  server.adminToken = 'admin-token';
   server.url = `http://127.0.0.1:${server.address().port}`;
   return server;
 }
@@ -76,34 +81,37 @@ async function account(query, variables, headers = auth) {
 }
 
 const CREATE = 'mutation ($u: String!, $p: String!, $e: String, $r: [Permission!]!) { createUser(username: $u, password: $p, email: $e, displayName: "", permissions: $r) { username } }';
+const ADMIN = { adminName: '網站同步', adminEmail: 'sync@example.edu.tw', adminPassword: 'sync-password' };
+const NO_ADMIN = { adminName: '', adminEmail: '', adminPassword: '' };
 const LOGIN = 'mutation ($u: String!, $p: String!) { login(username: $u, password: $p) { username } }';
 
-test('the API token is kept on the server and never exported', async () => {
-  assert.equal((await save({ apiToken: 'admin-token' })).errors, undefined);
+test('the Artalk admin password is kept on the server and never exported', async () => {
+  assert.equal((await save(ADMIN)).errors, undefined);
   const state = (await gql('{ extensions { key settings secretsSet } }')).data.extensions.find((item) => item.key === 'ARTALK');
-  assert.equal(JSON.parse(state.settings).apiToken, '');
-  assert.deepEqual(state.secretsSet, ['apiToken']);
-  assert.doesNotMatch(JSON.stringify(await gql('{ extensions { settings } }', {}, {})), /admin-token/);
-  await save({ apiToken: '' });
+  assert.equal(JSON.parse(state.settings).adminPassword, '');
+  assert.equal(JSON.parse(state.settings).adminEmail, 'sync@example.edu.tw');
+  assert.deepEqual(state.secretsSet, ['adminPassword']);
+  assert.doesNotMatch(JSON.stringify(await gql('{ extensions { settings } }', {}, {})), /sync-password/);
+  await save(NO_ADMIN);
   assert.deepEqual((await gql('{ extensions { key secretsSet } }')).data.extensions.find((item) => item.key === 'ARTALK').secretsSet, []);
 });
 
 test('accounts are created, logged in and kept in sync on Artalk with the API token', async (t) => {
   const artalk = await fakeArtalk();
   t.after(async () => {
-    await save({ server: '', apiToken: '' });
+    await save({ server: '', ...NO_ADMIN });
     artalk.close();
   });
-  await save({ server: `${artalk.url}/`, apiToken: '' });
+  await save({ server: `${artalk.url}/`, ...NO_ADMIN });
 
   // 沒有 API 權杖：不能建立帳號，第一次登入時也只能試著登入
   const first = await account(CREATE, { u: 'teacher', p: 'teacher-password-1', e: 'teacher@example.edu.tw', r: [] });
-  assert.match(first.sync.notes[0], /沒有一起建立留言系統的帳號：沒有設定 API 權杖/);
+  assert.match(first.sync.notes[0], /沒有一起建立留言系統的帳號：沒有設定 Artalk 管理員的帳號/);
   assert.equal(artalk.users.length, 0);
   const guest = await account(LOGIN, { u: 'teacher', p: 'teacher-password-1' }, {});
   assert.deepEqual(guest.sync.sessions.ARTALK, { error: '密碼錯誤' });
 
-  await save({ apiToken: 'admin-token' });
+  await save(ADMIN);
 
   // 登入時還沒有 Artalk 帳號就建立，再取得權杖
   const signedIn = await account(LOGIN, { u: 'teacher', p: 'teacher-password-1' }, {});
@@ -134,20 +142,27 @@ test('accounts are created, logged in and kept in sync on Artalk with the API to
   assert.equal(again.sync.sessions.ARTALK.token, 'token-1');
   assert.equal(artalk.users[0].password, 'teacher-password-2');
 
-  // API 權杖無效時說明原因，網站本身的操作照常完成
-  await save({ apiToken: 'expired' });
-  const failed = await account(CREATE, { u: 'intern', p: 'intern-password-12', e: 'intern@example.edu.tw', r: [] });
-  assert.equal(failed.data.createUser.username, 'intern');
-  assert.deepEqual(failed.sync.notes, ['沒有一起建立留言系統的帳號：API 權杖無效或已過期，請到擴充功能設定更新']);
+  // 管理員權杖會重複使用，過期時自動重新登入
+  const logins = artalk.adminLogins;
+  artalk.adminToken = 'renewed-token';
+  const renewed = await account(CREATE, { u: 'intern', p: 'intern-password-12', e: 'intern@example.edu.tw', r: [] });
+  assert.deepEqual(renewed.sync.notes, ['已一起建立留言系統的帳號。']);
+  assert.equal(artalk.adminLogins, logins + 1);
+
+  // 管理員密碼錯誤時說明原因，網站本身的操作照常完成
+  await save({ adminPassword: 'wrong-password' });
+  const failed = await account(CREATE, { u: 'trainee', p: 'trainee-password-1', e: 'trainee@example.edu.tw', r: [] });
+  assert.equal(failed.data.createUser.username, 'trainee');
+  assert.match(failed.sync.notes[0], /^沒有一起建立留言系統的帳號：無法以 Artalk 管理員登入（密碼錯誤）/);
 });
 
 test('the Artalk login is kept with the site session and handed back by me', async (t) => {
   const artalk = await fakeArtalk();
   t.after(async () => {
-    await save({ server: '', apiToken: '' });
+    await save({ server: '', ...NO_ADMIN });
     artalk.close();
   });
-  await save({ server: artalk.url, apiToken: 'admin-token' });
+  await save({ server: artalk.url, ...ADMIN });
   await account(CREATE, { u: 'keeper', p: 'keeper-password-1', e: 'keeper@example.edu.tw', r: [] });
   const signedIn = await login('keeper', 'keeper-password-1');
   const me = await account('{ me { username } }', {}, signedIn.headers);

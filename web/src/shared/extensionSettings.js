@@ -33,7 +33,7 @@ export function settingsOf(meta, values) {
   return settings;
 }
 
-/** 標示 secret: true 的設定（例如 API 權杖）只存在伺服器：公開的值一律是空字串，另外列出哪些已經設定 */
+/** 標示 secret: true 的設定（例如密碼）只存在伺服器：公開的值一律是空字串，另外列出哪些已經設定 */
 export function publicSettings(meta, settings) {
   const secrets = Object.keys(meta.settings).filter((name) => meta.settings[name].secret);
   return {

@@ -102,7 +102,7 @@ export default {
 | `unlimited`（選填） | 只有 `number`：`true` 時可以勾選「不限」，存成 `0` |
 | `atMost`（選填） | 只有 `number`：另一項數值設定的名稱，這項不能大於它，例如預設天數不超過天數上限 |
 | `maxLength`（選填） | 只有 `text`：最多幾個字，預設 200 |
-| `secret`（選填） | 只有 `text`：`true` 時（例如 API 權杖）只存在伺服器，網站與 `static.js` 讀到的一律是空字串，設定視窗顯示成密碼欄，也不會匯出 |
+| `secret`（選填） | 只有 `text`：`true` 時（例如密碼）只存在伺服器，網站與 `static.js` 讀到的一律是空字串，設定視窗顯示成密碼欄，也不會匯出 |
 | `format`（選填） | 只有 `text`：`'url'` 時要是 `http://` 或 `https://` 開頭的網址，空白表示沒有設定 |
 | `attribute`（選填） | `true` 時把值寫成 `<html>` 的屬性，例如 `data-documents-preview-height="tall"`，樣式可以直接依設定調整；沒有 JavaScript 時的頁面與靜態網站也有 |
 

@@ -1,6 +1,6 @@
-// 網站帳號與 Artalk 帳號的同步，在伺服器上用擴充功能設定裡的 API 權杖（Artalk 管理員的權杖）呼叫 Artalk 的管理 API：
+// 網站帳號與 Artalk 帳號的同步，在伺服器上用擴充功能設定裡的 Artalk 管理員帳號登入，以管理員權杖呼叫 Artalk 的管理 API：
 // 新增帳號時建立、改密碼時一起改、改名稱或 Email 時一起改；登入網站時用同一組密碼取得 Artalk 的權杖交給瀏覽器。
-// API 權杖只存在伺服器，不會傳到瀏覽器。Artalk 的 API 見 https://artalk.js.org/http-api.html
+// 管理員的密碼與權杖只存在伺服器，不會傳到瀏覽器。Artalk 的 API 見 https://artalk.js.org/http-api.html
 import { artalkName } from '../../../web/src/extensions/artalk/meta.js';
 
 const TIMEOUT_MS = 5000; // Artalk 沒有回應時不要拖住網站的登入
@@ -8,7 +8,7 @@ const TIMEOUT_MS = 5000; // Artalk 沒有回應時不要拖住網站的登入
 const serverUrl = (server) => server.replace(/\/+$/, '');
 
 /** 送出 Artalk 的 API 請求，回傳 JSON；失敗時丟出 Artalk 的說明（msg） */
-async function request(settings, path, { method = 'GET', token = settings.apiToken, body, fetchImpl = globalThis.fetch } = {}) {
+async function request(settings, path, { method = 'GET', token = null, body, fetchImpl = globalThis.fetch } = {}) {
   let response;
   try {
     response = await fetchImpl(`${serverUrl(settings.server)}${path}`, {
@@ -25,22 +25,58 @@ async function request(settings, path, { method = 'GET', token = settings.apiTok
   }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    if (response.status === 401 && token === settings.apiToken) throw new Error('API 權杖無效或已過期，請到擴充功能設定更新');
+    if (response.status === 401 && token) throw Object.assign(new Error('Artalk 管理員的權杖無效'), { unauthorized: true });
     throw new Error(typeof data.msg === 'string' && data.msg ? data.msg : `留言伺服器回應錯誤（${response.status}）`);
   }
   return data;
 }
 
+// 管理員權杖：用設定的管理員帳號登入取得，存在記憶體裡重複使用；過期（401）時重新登入一次
+const adminTokens = new Map(); // `${server} ${name} ${email} ${password}` → 權杖
+
+const hasAdmin = (settings) => Boolean(settings.adminName && settings.adminEmail && settings.adminPassword);
+
+async function adminToken(settings, fetchImpl, renew = false) {
+  const key = [settings.server, settings.adminName, settings.adminEmail, settings.adminPassword].join('\n');
+  if (!renew && adminTokens.has(key)) return adminTokens.get(key);
+  let data;
+  try {
+    data = await request(settings, '/api/v2/user/access_token', {
+      method: 'POST',
+      fetchImpl,
+      body: { name: settings.adminName, email: settings.adminEmail, password: settings.adminPassword },
+    });
+  } catch (error) {
+    throw new Error(`無法以 Artalk 管理員登入（${error.message}），請檢查擴充功能設定裡的管理員名稱、Email 與密碼`);
+  }
+  if (typeof data.token !== 'string') throw new Error('留言伺服器沒有回傳權杖');
+  if (data.user && !data.user.is_admin) throw new Error('擴充功能設定裡的 Artalk 帳號不是管理員');
+  adminTokens.clear(); // 只留目前設定的
+  adminTokens.set(key, data.token);
+  return data.token;
+}
+
+/** 以管理員身分送出請求；權杖過期時重新登入再試一次 */
+async function adminRequest(settings, path, options = {}) {
+  const token = await adminToken(settings, options.fetchImpl);
+  try {
+    return await request(settings, path, { ...options, token });
+  } catch (error) {
+    if (!error.unauthorized) throw error;
+    return request(settings, path, { ...options, token: await adminToken(settings, options.fetchImpl, true) });
+  }
+}
+
 /** 依 Email 找 Artalk 的使用者；找不到時是 null */
 async function findUser(settings, email, fetchImpl) {
   const params = new URLSearchParams({ search: email, limit: '100' });
-  const data = await request(settings, `/api/v2/users/all?${params}`, { fetchImpl });
+  const data = await adminRequest(settings, `/api/v2/users/all?${params}`, { fetchImpl });
   const users = data.users ?? data.data?.users ?? [];
   return users.find((item) => String(item.email).toLowerCase() === email.toLowerCase()) ?? null;
 }
 
 /** 修改 Artalk 的使用者；沒有送出的欄位會被清空，所以帶上原本的值 */
-const updateUser = (settings, target, changes, fetchImpl) => request(settings, `/api/v2/users/${target.id}`, {
+const updateUser = (settings, target, changes, fetchImpl) => adminRequest(settings, `/api/v2/users/${target.id}`, {
   method: 'PUT',
   fetchImpl,
   body: {
@@ -57,7 +93,7 @@ const updateUser = (settings, target, changes, fetchImpl) => request(settings, `
 
 /** 建立 Artalk 的使用者；有「網站設定」權限的帳號是 Artalk 的管理員，建立管理員失敗時改建一般使用者。回傳說明 */
 async function createUser(settings, user, password, fetchImpl) {
-  const create = (isAdmin) => request(settings, '/api/v2/users', {
+  const create = (isAdmin) => adminRequest(settings, '/api/v2/users', {
     method: 'POST',
     fetchImpl,
     body: {
@@ -81,7 +117,6 @@ async function createUser(settings, user, password, fetchImpl) {
 async function accessToken(settings, user, password, fetchImpl) {
   const data = await request(settings, '/api/v2/user/access_token', {
     method: 'POST',
-    token: null,
     fetchImpl,
     body: { name: artalkName(user), email: user.email, password },
   });
@@ -91,13 +126,13 @@ async function accessToken(settings, user, password, fetchImpl) {
 
 /**
  * 登入網站時取得 Artalk 的權杖。密碼對不上（例如帳號是在 Artalk 上另外建立的）或還沒有帳號時，
- * 有 API 權杖就把 Artalk 的密碼改成一樣、或建立帳號，再試一次
+ * 有設定管理員帳號就把 Artalk 的密碼改成一樣、或建立帳號，再試一次
  */
 async function login(settings, user, password, fetchImpl) {
   try {
     return await accessToken(settings, user, password, fetchImpl);
   } catch (error) {
-    if (!settings.apiToken) throw error;
+    if (!hasAdmin(settings)) throw error;
   }
   const target = await findUser(settings, user.email, fetchImpl);
   if (target) await updateUser(settings, target, { password }, fetchImpl);
@@ -105,7 +140,7 @@ async function login(settings, user, password, fetchImpl) {
   return accessToken(settings, user, password, fetchImpl);
 }
 
-const NO_TOKEN = '沒有設定 API 權杖';
+const NO_ADMIN = '沒有設定 Artalk 管理員的帳號';
 
 /**
  * 處理網站的帳號事件（src/lib/auth-sync.js），回傳 { note, session }：
@@ -122,12 +157,12 @@ export async function onAuthChange(event, { settings, fetchImpl }) {
       }
       case 'userCreate': {
         if (!user.email) return {};
-        if (!settings.apiToken) return { note: `沒有一起建立留言系統的帳號：${NO_TOKEN}，對方第一次登入網站時會再試一次。` };
+        if (!hasAdmin(settings)) return { note: `沒有一起建立留言系統的帳號：${NO_ADMIN}，對方第一次登入網站時會再試一次。` };
         return { note: await createUser(settings, user, event.password, fetchImpl) };
       }
       case 'passwordChange': {
         if (!user.email) return {};
-        if (!settings.apiToken) return { note: `留言系統的密碼沒有一起更改：${NO_TOKEN}，下次登入網站時會再試一次。` };
+        if (!hasAdmin(settings)) return { note: `留言系統的密碼沒有一起更改：${NO_ADMIN}，下次登入網站時會再試一次。` };
         const target = await findUser(settings, user.email, fetchImpl);
         if (!target) {
           const note = await createUser(settings, user, event.password, fetchImpl);
@@ -146,7 +181,7 @@ export async function onAuthChange(event, { settings, fetchImpl }) {
       case 'profileChange': {
         // 名稱或 Email 改了：依原本的 Email 找到 Artalk 的使用者一起改。沒有帳號時等下次登入再建立
         const { previous } = event;
-        if (!previous.email || !user.email || !settings.apiToken) return {};
+        if (!previous.email || !user.email || !hasAdmin(settings)) return {};
         if (artalkName(previous) === artalkName(user) && previous.email === user.email) return {};
         const target = await findUser(settings, previous.email, fetchImpl);
         if (!target) return {};

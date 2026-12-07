@@ -209,7 +209,7 @@ async function loadSite(db, storage) {
   const pages = await db.prepare('SELECT * FROM pages ORDER BY slug').all();
   const states = await extensionStates(db);
   const extensions = states.filter(({ enabled }) => enabled).map(({ extension }) => extension);
-  // secret 的設定（例如 API 權杖）不給頁面使用，以免寫進公開的檔案
+  // secret 的設定（例如密碼）不給頁面使用，以免寫進公開的檔案
   const settings = Object.fromEntries(states.map((state) => [state.extension.key, publicSettings(state.extension, state.settings).settings]));
   const data = {};
   for (const { key, staticSite } of extensions) data[key] = await staticSite.load({ db, storage });

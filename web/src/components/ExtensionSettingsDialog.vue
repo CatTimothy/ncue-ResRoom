@@ -8,7 +8,7 @@ import { saveExtensionSettings } from '../lib/api.js';
 import { extensionSettings, extensionStates } from '../lib/siteConfig.js';
 
 // 所有擴充功能共用一個視窗，欄位依 meta.js 的 settings 產生
-// secret 的設定（例如 API 權杖）不會傳到網站：欄位一開始是空的，留空表示不變更，勾選「清除」才會刪掉
+// secret 的設定（例如密碼）不會傳到網站：欄位一開始是空的，留空表示不變更，勾選「清除」才會刪掉
 const { dialog, form, changed, busy, error, show, run } = useEditor({ values: {}, clear: {} });
 const extension = ref(null); // 基本資料（meta.js）
 const secretsSet = ref([]); // 已經設定的 secret

@@ -24,13 +24,22 @@ export default {
       default: '',
       maxLength: 200,
     },
-    apiToken: {
+    // Artalk 管理員的帳號：伺服器用它登入 Artalk 取得管理員權杖，同步網站的帳號（src/extensions/artalk/sync.js）
+    adminName: {
+      type: 'text',
+      label: 'Artalk 管理員名稱',
+      description: '用來同步帳號的 Artalk 管理員：新增帳號時一起建立（有「網站設定」權限的是 Artalk 管理員）、改密碼、名稱與 Email 時一起改，登入時密碼對不上也會改成一樣。建議在 Artalk 另外建立一個專用的管理員。三項都留空時只同時登入，不同步帳號。',
+      default: '',
+      maxLength: 100,
+    },
+    adminEmail: { type: 'text', label: 'Artalk 管理員 Email', description: '', default: '', maxLength: 254 },
+    adminPassword: {
       type: 'text',
       secret: true,
-      label: 'Artalk API 權杖',
-      description: 'Artalk 管理員的權杖，用來同步帳號：新增帳號時一起建立（有「網站設定」權限的是 Artalk 管理員）、改密碼、名稱與 Email 時一起改，登入時密碼對不上也會改成一樣。只存在伺服器，不會公開。可以在 Artalk 後台以管理員登入後取得，記得把 Artalk 的登入有效時間（ATK_LOGIN_TIMEOUT）設長一點，權杖過期後要重新填寫。留空時只同時登入，不同步帳號。',
+      label: 'Artalk 管理員密碼',
+      description: '只存在伺服器，不會公開，也不會匯出。',
       default: '',
-      maxLength: 2000,
+      maxLength: 200,
     },
     site: {
       type: 'text',
