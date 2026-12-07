@@ -82,6 +82,11 @@ npm run update              # 安裝
 
 `.env`、`data/` 與 `release-key.asc` 不會改變，原本的程式留在 `.update/previous`。在 `.env` 設定 `UPDATE_RESTART`（例如 `systemctl restart resroom`）時，更新後會執行它。
 
+網站設定的「系統」也有重新啟動按鈕（需要網站設定的權限）：
+- 有 `UPDATE_RESTART` 時執行它。網站的帳號要能執行這個指令，例如用 sudoers 允許 `systemctl restart resroom`。
+- 沒有時，設定 `RESTART_ON_EXIT=1`，按鈕會以結束代碼 75 結束程式，由 systemd 重新啟動；服務要設 `Restart=always` 或 `Restart=on-failure`。
+- 兩者都沒有設定時按鈕不能用，以免網站停下來就不再啟動。
+
 以下情況會拒絕更新：簽章不正確、沒有 `release-key.asc`、目錄是 git 的工作目錄，或有自己加的擴充功能（請改用 git 更新並重新建置）。`DATA_DIR` 不要放在 `src`、`web`、`public` 等會被取代的資料夾裡。
 
 ### 自動更新

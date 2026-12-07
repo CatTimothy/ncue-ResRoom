@@ -16,9 +16,10 @@ import { EXTENSIONS } from './extensions/index.js';
 import { isExtensionEnabled } from './extensions/state.js';
 
 /**
- * services：啟動擴充功能的背景程式（例如內建的 Artalk）；src/server.js 會開啟，測試預設不開
+ * services：啟動擴充功能的背景程式（例如內建的 Artalk）；src/server.js 會開啟，測試預設不開。
+ * restart：整個網站的重新啟動 { method, run() }（src/graphql/system.js），由 src/server.js 提供；null 表示不能重新啟動
  */
-export async function createApp({ databaseUrl, dataDir, publicDir = null, production = false, allowedOrigins = [], siteUrl = null, services = false }) {
+export async function createApp({ databaseUrl, dataDir, publicDir = null, production = false, allowedOrigins = [], siteUrl = null, services = false, restart = null }) {
   const db = await openDb(databaseUrl);
   const storage = createStorage({ db, dataDir });
   const sessions = createSessions({ db, production });
@@ -38,7 +39,7 @@ export async function createApp({ databaseUrl, dataDir, publicDir = null, produc
   };
   if (publicDir) noscript.refresh();
 
-  const graphql = createGraphQLHandler({ db, storage, sessions, production, allowedOrigins, onContentChange });
+  const graphql = createGraphQLHandler({ db, storage, sessions, production, allowedOrigins, restart, onContentChange });
   const serveFile = createFileHandler({ db, storage });
   const servePhotoZip = createPhotoZipHandler({ db, storage, sessions });
   const checkRequest = createRequestGuard({ db, sessions, allowedOrigins });

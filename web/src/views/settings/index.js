@@ -7,6 +7,7 @@ import GeneralSection from './GeneralSection.vue';
 import HomeSection from './HomeSection.vue';
 import LimitsSection from './LimitsSection.vue';
 import PhotosSection from './PhotosSection.vue';
+import SystemSection from './SystemSection.vue';
 import ThemeSection from './ThemeSection.vue';
 
 /** path 接在 /settings 後面；standalone 的子頁面不屬於設定表單，沒有儲存按鈕 */
@@ -20,6 +21,7 @@ const SECTIONS = [
   { path: 'extensions', label: '擴充功能', component: ExtensionsSection, standalone: true },
   { path: 'crawlers', label: '搜尋引擎與 AI', component: CrawlersSection },
   { path: 'data', label: '網站資料', component: DataSection, standalone: true },
+  { path: 'system', label: '系統', component: SystemSection, standalone: true },
 ];
 
 /** 選單的連結 */

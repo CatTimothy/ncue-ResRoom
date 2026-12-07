@@ -1,7 +1,29 @@
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
 import { findOffice, OFFICE_HINT } from './lib/office.js';
 import { DEFAULT_USER, defaultPasswordUsers, ensureDefaultUser } from './lib/password.js';
+
+/** 結束網站：停止接受連線、停止背景程式（例如內建的 Artalk）再結束 */
+let shutdown = async () => process.exit(0);
+
+/**
+ * 網站設定的「重新啟動」（src/graphql/system.js）。Node 不能自己重新啟動，要靠外面的程式：
+ * UPDATE_RESTART（例如 systemctl restart resroom）優先；RESTART_ON_EXIT=1 時以結束代碼 75 結束，
+ * 由 systemd（Restart=always 或 on-failure）等重新啟動。都沒有設定時不提供
+ */
+function createRestart() {
+  const command = process.env.UPDATE_RESTART?.trim();
+  if (command) {
+    return {
+      method: 'command',
+      // 和網站分開執行：重新啟動的指令會結束這個程式
+      run: () => spawn(command, { shell: true, detached: true, stdio: 'ignore' }).unref(),
+    };
+  }
+  if (process.env.RESTART_ON_EXIT === '1') return { method: 'exit', run: () => shutdown(75) };
+  return null;
+}
 
 // 啟動時的檢查（資料庫、上傳資料夾的權限）失敗就直接結束，不要等到使用時才出錯
 const { server, db, stopServices } = await createApp({
@@ -11,6 +33,7 @@ const { server, db, stopServices } = await createApp({
   production: process.env.NODE_ENV === 'production',
   siteUrl: process.env.SITE_URL || null,
   services: true,
+  restart: createRestart(),
   allowedOrigins: (process.env.CORS_ORIGINS || '').split(',').map((origin) => origin.trim()).filter(Boolean),
 }).catch((error) => {
   console.error(`無法啟動：${error.message}`);
@@ -28,13 +51,13 @@ findOffice().then((found) => {
 });
 
 // 結束時一起停止背景程式（例如內建的 Artalk），不要留下沒人管的程式
-for (const signal of ['SIGINT', 'SIGTERM']) {
-  process.once(signal, async () => {
-    server.close();
-    await stopServices();
-    process.exit(0);
-  });
-}
+shutdown = async (code = 0) => {
+  server.close();
+  server.closeAllConnections();
+  await stopServices();
+  process.exit(code);
+};
+for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => shutdown(0));
 
 const port = Number(process.env.PORT) || 4000;
 server.listen(port, () => console.log(`網站：http://localhost:${port}/，GraphQL API：http://localhost:${port}/graphql`));
