@@ -83,6 +83,13 @@ export default {
       description: '短時間內留言太多次時要輸入圖片驗證碼，可以擋掉一些垃圾留言。修改後會重新啟動 Artalk。',
       default: false,
     },
+    requestLog: {
+      showWhen: { mode: 'embedded' },
+      type: 'toggle',
+      label: '記錄每個請求（除錯模式）',
+      description: 'Artalk 平常只記錄警告與錯誤，成功的請求（包括留言）不會出現在紀錄裡。開啟後每個請求都會記錄時間、狀態與訪客 IP，寫到網站的紀錄（journalctl）與網站資料夾的 artalk/artalk.log；也會記錄資料庫查詢，紀錄會很多，查完問題請關閉。修改後會重新啟動 Artalk。',
+      default: false,
+    },
     // IP 屬地：資料庫檔案要自己下載，放在 DATA_DIR/artalk/ip2region.xdb（src/extensions/artalk/embedded.js 的 ipRegionFile）
     ipRegion: {
       showWhen: { mode: 'embedded' },

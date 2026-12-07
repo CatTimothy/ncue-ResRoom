@@ -79,7 +79,7 @@ export function ipRegionFile(dataDir, file = '') {
 }
 
 /** 這些設定改變時要重新啟動 Artalk（它們以環境變數傳入） */
-const restartKey = (settings) => JSON.stringify([settings.port, artalkSiteName(settings), settings.ipRegion, settings.ipRegionFile, settings.ipRegionPrecision, settings.captcha]);
+const restartKey = (settings) => JSON.stringify([settings.port, artalkSiteName(settings), settings.ipRegion, settings.ipRegionFile, settings.ipRegionPrecision, settings.captcha, settings.requestLog]);
 
 export function artalkEnv({ port, secrets, databaseUrl, siteUrl, sessionDays, imageDir, workdir, logFile, settings = {}, ipRegionPath = '' }) {
   return {
@@ -110,6 +110,8 @@ export function artalkEnv({ port, secrets, databaseUrl, siteUrl, sessionDays, im
     // 關閉時 Artalk 完全不記錄（連請求與錯誤都不會輸出）。開啟時同時輸出到網站的紀錄（journalctl）與 DATA_DIR/artalk/artalk.log
     ATK_LOG_ENABLED: 'true',
     ATK_LOG_FILENAME: logFile,
+    // Artalk 平常只記錄警告與錯誤；除錯模式才會記錄每個請求（含訪客 IP，也包含 SQL，很多）
+    ATK_DEBUG: String(Boolean(settings.requestLog)),
     // 上傳的圖片網址要加上 /artalk 才會經過代理
     // 留言者上傳的圖片存在 DATA_DIR/artalk/images，跟著 DATA_DIR 備份
     ATK_IMG_UPLOAD_PATH: imageDir,

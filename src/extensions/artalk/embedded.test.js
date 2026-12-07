@@ -68,7 +68,9 @@ test('Artalk gets its settings from environment variables, never the site\'s own
   assert.equal(env.ATK_IP_REGION_ENABLED, 'false');
   assert.equal(env.ATK_CAPTCHA_ENABLED, 'false'); // 預設關閉
   assert.equal(env.ATK_LOG_ENABLED, 'true'); // 關閉時連錯誤都不會輸出
-  const custom = artalkEnv({ port: 1, secrets: { appKey: 'k' }, databaseUrl: 'postgres://u:p@h/d', sessionDays: 1, workdir: '/w', ipRegionPath: '/srv/data/artalk/ip2region.xdb', settings: { site: '資源教室', ipRegion: true, ipRegionPrecision: 'city', captcha: true } });
+  assert.equal(env.ATK_DEBUG, 'false'); // 每個請求都記錄要另外開啟
+  const custom = artalkEnv({ port: 1, secrets: { appKey: 'k' }, databaseUrl: 'postgres://u:p@h/d', sessionDays: 1, workdir: '/w', ipRegionPath: '/srv/data/artalk/ip2region.xdb', settings: { site: '資源教室', ipRegion: true, ipRegionPrecision: 'city', captcha: true, requestLog: true } });
+  assert.equal(custom.ATK_DEBUG, 'true');
   assert.equal(custom.ATK_CAPTCHA_ENABLED, 'true');
   // IP 屬地檔案：預設在 DATA_DIR/artalk；檔名、相對路徑從那裡算起，絕對路徑照用
   assert.equal(ipRegionFile('/srv/data'), '/srv/data/artalk/ip2region.xdb');
