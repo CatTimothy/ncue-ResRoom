@@ -72,9 +72,32 @@ export default {
     site: {
       type: 'text',
       label: '站點名稱',
-      description: 'Artalk 後台裡這個網站的名稱；留空時，內建的用「本站」，外部的用 Artalk 的預設站點。',
+      description: 'Artalk 後台裡這個網站的名稱，不存在時自動建立；留空時，內建的用「本站」，外部的用 Artalk 的預設站點。內建時也是 Artalk 的預設站點，修改後會重新啟動 Artalk。留言屬於站點，改名後原本站點的留言不會出現，需要時請到 Artalk 後台把舊站點改名。',
       default: '',
       maxLength: 100,
+    },
+    captcha: {
+      showWhen: { mode: 'embedded' },
+      type: 'toggle',
+      label: '留言驗證碼',
+      description: '短時間內留言太多次時要輸入圖片驗證碼，可以擋掉一些垃圾留言。修改後會重新啟動 Artalk。',
+      default: false,
+    },
+    // IP 屬地：資料庫檔案要自己下載，放在 DATA_DIR/artalk/ip2region.xdb（src/extensions/artalk/embedded.js 的 ipRegionFile）
+    ipRegion: {
+      showWhen: { mode: 'embedded' },
+      type: 'toggle',
+      label: '顯示 IP 屬地',
+      description: '在留言旁顯示留言者的 IP 屬地。需要先下載 ip2region.xdb（https://github.com/lionsoul2014/ip2region/raw/master/data/ip2region.xdb），放在網站資料夾（DATA_DIR）的 artalk/ip2region.xdb，下方的狀態會顯示有沒有找到。修改後會重新啟動 Artalk。',
+      default: false,
+    },
+    ipRegionPrecision: {
+      showWhen: { mode: 'embedded', ipRegion: true },
+      type: 'select',
+      label: 'IP 屬地的精確度',
+      description: '',
+      options: { country: '國家或地區', province: '省', city: '城市' },
+      default: 'province',
     },
     // 哪些頁面顯示留言區，對應路由的 meta.contentType（web/src/router.js 與各擴充功能的 index.js）
     onPage: { group: '顯示留言區的頁面', type: 'toggle', label: '自訂頁面', description: '', default: true },

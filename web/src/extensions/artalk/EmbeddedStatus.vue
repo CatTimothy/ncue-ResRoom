@@ -58,6 +58,10 @@ onBeforeUnmount(() => clearInterval(timer));
         <span class="tag" :class="{ 'tag--warning': !['running', 'stopped'].includes(state.status) }">{{ LABELS[state.status] ?? state.status }}</span>
         Artalk {{ state.version }}<template v-if="state.message">：{{ state.message }}</template>
       </p>
+      <p v-if="extensionSettings('ARTALK').ipRegion && state.ipRegionPath">
+        <small v-if="state.ipRegionReady">IP 屬地：已找到資料庫檔案 {{ state.ipRegionPath }}。</small>
+        <small v-else class="notice--error">IP 屬地：找不到資料庫檔案，請把 ip2region.xdb 放在 {{ state.ipRegionPath }}，再按「重新啟動」。</small>
+      </p>
       <p>
         <button
           type="button"

@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { join, resolve } from 'node:path';
 import { extensionStates } from '../state.js';
 import { getLimits } from '../../lib/limits.js';
-import { EMBEDDED_SITE } from '../../../web/src/extensions/artalk/meta.js';
+import { artalkSiteName } from '../../../web/src/extensions/artalk/meta.js';
 import { artalkBinary, artalkDir, installArtalk, isInstalled, unsupportedReason } from './install.js';
 
 /** 代理轉給 Artalk 的 Origin：./proxy.js 先自己檢查來源，再換成這個值，Artalk 只信任它 */
@@ -69,7 +69,13 @@ export function databaseEnv(databaseUrl) {
  * Artalk 的設定全部用環境變數傳入（對應 artalk.yml 的欄位，前綴 ATK_），不寫設定檔。
  * 只傳必要的環境變數，網站自己的 DATABASE_URL 等不會帶過去
  */
-export function artalkEnv({ port, secrets, databaseUrl, siteUrl, sessionDays, imageDir, workdir }) {
+/** IP 屬地的資料庫檔案（ip2region.xdb）：DATA_DIR/artalk/ip2region.xdb */
+export const ipRegionFile = (dataDir) => join(artalkDir(resolve(dataDir)), 'ip2region.xdb');
+
+/** 這些設定改變時要重新啟動 Artalk（它們以環境變數傳入） */
+const restartKey = (settings) => JSON.stringify([settings.port, artalkSiteName(settings), settings.ipRegion, settings.ipRegionPrecision, settings.captcha]);
+
+export function artalkEnv({ port, secrets, databaseUrl, siteUrl, sessionDays, imageDir, workdir, settings = {}, ipRegionPath = '' }) {
   return {
     PATH: process.env.PATH ?? '',
     // Artalk 找不到資料夾時會用家目錄（~/.local、~/.config）；主機的其他位置可能是唯讀的，所以都指到 DATA_DIR 裡
@@ -82,7 +88,14 @@ export function artalkEnv({ port, secrets, databaseUrl, siteUrl, sessionDays, im
     ATK_APP_KEY: secrets.appKey,
     ATK_LOCALE: 'zh-TW',
     ATK_TIMEZONE: 'Asia/Taipei',
-    ATK_SITE_DEFAULT: EMBEDDED_SITE,
+    // 預設站點：設定的站點名稱，沒有填時是「本站」
+    ATK_SITE_DEFAULT: artalkSiteName({ ...settings, mode: 'embedded' }),
+    // IP 屬地：資料庫檔案放在 DATA_DIR/artalk/ip2region.xdb，Artalk 找不到時自己關閉這個功能
+    ATK_IP_REGION_ENABLED: String(Boolean(settings.ipRegion)),
+    ATK_IP_REGION_DB_PATH: ipRegionPath,
+    ATK_IP_REGION_PRECISION: settings.ipRegionPrecision ?? 'province',
+    // 驗證碼：Artalk 預設開啟，這裡預設關閉（設定的 captcha）
+    ATK_CAPTCHA_ENABLED: String(Boolean(settings.captcha)),
     ATK_SITE_URL: siteUrl ?? '',
     ATK_TRUSTED_DOMAINS: PROXY_ORIGIN,
     // Artalk 的登入和網站的登入一樣久，同步的權杖不會先過期
@@ -135,6 +148,7 @@ export function createEmbeddedArtalk({
   const state = { status: 'stopped', message: '', lines: [] };
   let child = null;
   let port = null;
+  let runningKey = null; // 目前的程式啟動時的 restartKey
   let stopping = false;
   let closed = false;
   let restartDelay = 1000;
@@ -178,6 +192,7 @@ export function createEmbeddedArtalk({
     // 這兩個參數要放在指令名稱前面：放在 gen config <檔案> 後面時 Artalk 讀不到 -w，會改用家目錄
     const common = ['-w', workdir, '-c', configFile];
     port = settings.port;
+    runningKey = restartKey(settings);
     // 最常見的啟動失敗：同一台主機另外架設的 Artalk 已經用了預設的 23366
     if (!(await isPortFree(port))) {
       setStatus('failed', `連接埠 ${port} 已經有其他程式在使用（例如另外架設的 Artalk），請在設定改用其他連接埠，或執行方式改為外部`);
@@ -189,7 +204,7 @@ export function createEmbeddedArtalk({
     const oldImageDir = join(workdir, 'data', 'artalk-img');
     if (!existsSync(imageDir) && existsSync(oldImageDir)) renameSync(oldImageDir, imageDir);
     mkdirSync(imageDir, { recursive: true });
-    const env = artalkEnv({ port, secrets, databaseUrl, siteUrl, imageDir, workdir, sessionDays: (await getLimits(db)).sessionDays });
+    const env = artalkEnv({ port, secrets, databaseUrl, siteUrl, imageDir, workdir, settings, ipRegionPath: ipRegionFile(dataRoot), sessionDays: (await getLimits(db)).sessionDays });
     setStatus('starting');
     // 設定檔用 Artalk 自己產生的預設值（沒有寫到的項目會是 0，例如登入有效時間），網站的設定再用 ATK_ 環境變數蓋過。
     // 給 -c 指定位置，Artalk 才不會到使用者的家目錄產生設定檔。舊版留下的空白設定檔也換掉
@@ -282,7 +297,7 @@ export function createEmbeddedArtalk({
         setStatus('stopped');
         return;
       }
-      if (child && port === settings.port) return;
+      if (child && runningKey === restartKey(settings)) return;
       if (child) await stopChild();
       const unsupported = unsupportedReason();
       if (unsupported) {
@@ -332,6 +347,7 @@ export function createEmbeddedArtalk({
     isRunning: () => state.status === 'running',
     internalUrl: () => `http://127.0.0.1:${port}`,
     port: () => port,
+    ipRegionPath: () => ipRegionFile(dataRoot),
     adminSettings: () => ({ adminName: secrets.admin.name, adminEmail: secrets.admin.email, adminPassword: secrets.admin.password }),
     status: () => ({ ...state, lines: [...state.lines] }),
     async stop() {

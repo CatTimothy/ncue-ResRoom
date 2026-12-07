@@ -63,6 +63,11 @@ test('Artalk gets its settings from environment variables, never the site\'s own
   assert.equal(env.HOME, '/srv/data/artalk/run');
   assert.equal(env.ATK_IMG_UPLOAD_PATH, '/srv/data/artalk/images');
   assert.equal(env.ATK_SITE_DEFAULT, '本站');
+  assert.equal(env.ATK_IP_REGION_ENABLED, 'false');
+  assert.equal(env.ATK_CAPTCHA_ENABLED, 'false'); // 預設關閉
+  const custom = artalkEnv({ port: 1, secrets: { appKey: 'k' }, databaseUrl: 'postgres://u:p@h/d', sessionDays: 1, workdir: '/w', ipRegionPath: '/srv/data/artalk/ip2region.xdb', settings: { site: '資源教室', ipRegion: true, ipRegionPrecision: 'city', captcha: true } });
+  assert.equal(custom.ATK_CAPTCHA_ENABLED, 'true');
+  assert.deepEqual([custom.ATK_SITE_DEFAULT, custom.ATK_IP_REGION_ENABLED, custom.ATK_IP_REGION_DB_PATH, custom.ATK_IP_REGION_PRECISION], ['資源教室', 'true', '/srv/data/artalk/ip2region.xdb', 'city']);
   assert.equal(env.ATK_HOST, '127.0.0.1');
   assert.equal(env.ATK_TRUSTED_DOMAINS, PROXY_ORIGIN);
   assert.equal(env.ATK_LOGIN_TIMEOUT, String(7 * 24 * 60 * 60));
@@ -216,6 +221,14 @@ test('restarting starts a new Artalk process right away', async (t) => {
   await manager.restart();
   assert.equal(manager.isRunning(), true);
   assert.equal(manager.status().lines.filter((line) => line.includes('fake artalk started')).length, started + 1);
+  // 站點名稱、IP 屬地等以環境變數傳入的設定改了，就重新啟動；其他設定不用
+  await save({ latestCount: 30 });
+  await manager.refresh();
+  assert.equal(manager.status().lines.filter((line) => line.includes('fake artalk started')).length, started + 1);
+  await save({ site: '資源教室', ipRegion: true });
+  await manager.refresh();
+  assert.equal(manager.status().lines.filter((line) => line.includes('fake artalk started')).length, started + 2);
+  await save({ site: '', ipRegion: false, latestCount: 20 });
   // 測試的網站沒有啟動內建的 Artalk，只能由 MANAGE_SITE_CONFIG 呼叫
   assert.equal((await gql('mutation { restartArtalk { status } }', {}, {})).errors[0].extensions.code, 'UNAUTHENTICATED');
 });

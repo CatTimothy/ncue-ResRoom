@@ -10,7 +10,7 @@ export const setArtalkBadge = (username, name, color) => query(
 );
 
 /** 內建 Artalk 的狀態（src/extensions/artalk/status.js） */
-export const fetchArtalkStatus = () => query('{ artalkStatus { status message version log } }');
+export const fetchArtalkStatus = () => query('{ artalkStatus { status message version log ipRegionPath ipRegionReady } }');
 
 /** 重新啟動內建的 Artalk，回傳重新啟動後的狀態 */
-export const restartArtalk = () => query('mutation { restartArtalk { status message version log } }');
+export const restartArtalk = () => query('mutation { restartArtalk { status message version log ipRegionPath ipRegionReady } }');
