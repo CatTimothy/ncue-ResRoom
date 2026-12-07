@@ -88,8 +88,16 @@ export default {
       showWhen: { mode: 'embedded' },
       type: 'toggle',
       label: '顯示 IP 屬地',
-      description: '在留言旁顯示留言者的 IP 屬地。需要先下載 ip2region.xdb（https://github.com/lionsoul2014/ip2region/raw/master/data/ip2region.xdb），放在網站資料夾（DATA_DIR）的 artalk/ip2region.xdb，下方的狀態會顯示有沒有找到。修改後會重新啟動 Artalk。',
+      description: '在留言旁顯示留言者的 IP 屬地。需要先下載 ip2region.xdb（https://github.com/lionsoul2014/ip2region/raw/master/data/ip2region.xdb），放在網站資料夾（DATA_DIR）的 artalk/ip2region.xdb，或在下方指定檔案，狀態區會顯示有沒有找到。修改後會重新啟動 Artalk。',
       default: false,
+    },
+    ipRegionFile: {
+      showWhen: { mode: 'embedded', ipRegion: true },
+      type: 'text',
+      label: 'IP 屬地資料庫檔案',
+      description: '留空時是網站資料夾（DATA_DIR）的 artalk/ip2region.xdb。只寫檔名或相對路徑時從 DATA_DIR/artalk 算起，也可以寫完整路徑。修改後會重新啟動 Artalk。',
+      default: '',
+      maxLength: 500,
     },
     ipRegionPrecision: {
       showWhen: { mode: 'embedded', ipRegion: true },

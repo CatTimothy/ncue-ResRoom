@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { test } from 'node:test';
 import { app, gql } from '../../../test/helpers.js';
-import { artalkEnv, createEmbeddedArtalk, databaseEnv, PROXY_ORIGIN } from './embedded.js';
+import { artalkEnv, createEmbeddedArtalk, databaseEnv, ipRegionFile, PROXY_ORIGIN } from './embedded.js';
 import { ARTALK_VERSION, artalkBinary, installArtalk } from './install.js';
 import { createArtalkProxy } from './proxy.js';
 
@@ -67,6 +67,10 @@ test('Artalk gets its settings from environment variables, never the site\'s own
   assert.equal(env.ATK_CAPTCHA_ENABLED, 'false'); // 預設關閉
   const custom = artalkEnv({ port: 1, secrets: { appKey: 'k' }, databaseUrl: 'postgres://u:p@h/d', sessionDays: 1, workdir: '/w', ipRegionPath: '/srv/data/artalk/ip2region.xdb', settings: { site: '資源教室', ipRegion: true, ipRegionPrecision: 'city', captcha: true } });
   assert.equal(custom.ATK_CAPTCHA_ENABLED, 'true');
+  // IP 屬地檔案：預設在 DATA_DIR/artalk；檔名、相對路徑從那裡算起，絕對路徑照用
+  assert.equal(ipRegionFile('/srv/data'), '/srv/data/artalk/ip2region.xdb');
+  assert.equal(ipRegionFile('/srv/data', 'geo/ip.xdb'), '/srv/data/artalk/geo/ip.xdb');
+  assert.equal(ipRegionFile('/srv/data', '/opt/ip2region/ip.xdb'), '/opt/ip2region/ip.xdb');
   assert.deepEqual([custom.ATK_SITE_DEFAULT, custom.ATK_IP_REGION_ENABLED, custom.ATK_IP_REGION_DB_PATH, custom.ATK_IP_REGION_PRECISION], ['資源教室', 'true', '/srv/data/artalk/ip2region.xdb', 'city']);
   assert.equal(env.ATK_HOST, '127.0.0.1');
   assert.equal(env.ATK_TRUSTED_DOMAINS, PROXY_ORIGIN);

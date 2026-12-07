@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 import { extensionStates } from '../state.js';
 import { getLimits } from '../../lib/limits.js';
 import { artalkSiteName } from '../../../web/src/extensions/artalk/meta.js';
@@ -69,11 +69,17 @@ export function databaseEnv(databaseUrl) {
  * Artalk 的設定全部用環境變數傳入（對應 artalk.yml 的欄位，前綴 ATK_），不寫設定檔。
  * 只傳必要的環境變數，網站自己的 DATABASE_URL 等不會帶過去
  */
-/** IP 屬地的資料庫檔案（ip2region.xdb）：DATA_DIR/artalk/ip2region.xdb */
-export const ipRegionFile = (dataDir) => join(artalkDir(resolve(dataDir)), 'ip2region.xdb');
+/**
+ * IP 屬地的資料庫檔案（設定的 ipRegionFile）：沒有設定時是 DATA_DIR/artalk/ip2region.xdb；
+ * 檔名或相對路徑從 DATA_DIR/artalk 算起，絕對路徑照用
+ */
+export function ipRegionFile(dataDir, file = '') {
+  const name = file.trim() || 'ip2region.xdb';
+  return isAbsolute(name) ? name : resolve(artalkDir(resolve(dataDir)), name);
+}
 
 /** 這些設定改變時要重新啟動 Artalk（它們以環境變數傳入） */
-const restartKey = (settings) => JSON.stringify([settings.port, artalkSiteName(settings), settings.ipRegion, settings.ipRegionPrecision, settings.captcha]);
+const restartKey = (settings) => JSON.stringify([settings.port, artalkSiteName(settings), settings.ipRegion, settings.ipRegionFile, settings.ipRegionPrecision, settings.captcha]);
 
 export function artalkEnv({ port, secrets, databaseUrl, siteUrl, sessionDays, imageDir, workdir, settings = {}, ipRegionPath = '' }) {
   return {
@@ -149,6 +155,7 @@ export function createEmbeddedArtalk({
   let child = null;
   let port = null;
   let runningKey = null; // 目前的程式啟動時的 restartKey
+  let lastSettings = null; // 最近一次讀到的設定（狀態顯示用）
   let stopping = false;
   let closed = false;
   let restartDelay = 1000;
@@ -204,7 +211,7 @@ export function createEmbeddedArtalk({
     const oldImageDir = join(workdir, 'data', 'artalk-img');
     if (!existsSync(imageDir) && existsSync(oldImageDir)) renameSync(oldImageDir, imageDir);
     mkdirSync(imageDir, { recursive: true });
-    const env = artalkEnv({ port, secrets, databaseUrl, siteUrl, imageDir, workdir, settings, ipRegionPath: ipRegionFile(dataRoot), sessionDays: (await getLimits(db)).sessionDays });
+    const env = artalkEnv({ port, secrets, databaseUrl, siteUrl, imageDir, workdir, settings, ipRegionPath: ipRegionFile(dataRoot, settings.ipRegionFile), sessionDays: (await getLimits(db)).sessionDays });
     setStatus('starting');
     // 設定檔用 Artalk 自己產生的預設值（沒有寫到的項目會是 0，例如登入有效時間），網站的設定再用 ATK_ 環境變數蓋過。
     // 給 -c 指定位置，Artalk 才不會到使用者的家目錄產生設定檔。舊版留下的空白設定檔也換掉
@@ -292,6 +299,7 @@ export function createEmbeddedArtalk({
     busy = busy.then(async () => {
       if (closed) return;
       const settings = await desired();
+      if (settings) lastSettings = settings;
       if (!settings) {
         await stopChild();
         setStatus('stopped');
@@ -347,7 +355,8 @@ export function createEmbeddedArtalk({
     isRunning: () => state.status === 'running',
     internalUrl: () => `http://127.0.0.1:${port}`,
     port: () => port,
-    ipRegionPath: () => ipRegionFile(dataRoot),
+    /** 目前設定的 IP 屬地資料庫檔案 */
+    ipRegionPath: () => ipRegionFile(dataRoot, lastSettings?.ipRegionFile),
     adminSettings: () => ({ adminName: secrets.admin.name, adminEmail: secrets.admin.email, adminPassword: secrets.admin.password }),
     status: () => ({ ...state, lines: [...state.lines] }),
     async stop() {
