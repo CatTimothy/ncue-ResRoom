@@ -4,9 +4,10 @@
 const SETTING_TYPES = {
   toggle: (definition, value) => typeof value === 'boolean',
   select: (definition, value) => typeof value === 'string' && Object.hasOwn(definition.options ?? {}, value),
-  // 文字，最多 maxLength（預設 200）字；format: 'url' 時要是 http 或 https 的網址，空白表示沒有設定
+  // 文字，最多 maxLength（預設 200）字；format: 'url' 時要是 http 或 https 的網址，空白表示沒有設定；'color' 時是 #rrggbb
   text: (definition, value) => typeof value === 'string' && value.length <= (definition.maxLength ?? 200)
-    && (definition.format !== 'url' || value === '' || /^https?:\/\/[^\s/?#]+[^\s]*$/.test(value)),
+    && (definition.format !== 'url' || value === '' || /^https?:\/\/[^\s/?#]+[^\s]*$/.test(value))
+    && (definition.format !== 'color' || /^#[0-9a-f]{6}$/i.test(value)),
   // unlimited: true 的數值可以是 0，表示不限
   number: (definition, value) => Number.isInteger(value)
     && ((definition.unlimited && value === 0) || (value >= definition.min && value <= definition.max)),
@@ -54,6 +55,7 @@ export function settingsError(meta, values) {
   for (const [name, definition] of Object.entries(meta.settings)) {
     if (!isValidSetting(definition, values[name])) {
       if (definition.type === 'number') return `「${definition.label}」須為 ${settingRange(definition)}`;
+      if (definition.format === 'color') return `「${definition.label}」須為 #rrggbb 格式的顏色`;
       if (definition.format === 'url') return `「${definition.label}」須為 http:// 或 https:// 開頭的網址`;
       return `「${definition.label}」的值不正確`;
     }

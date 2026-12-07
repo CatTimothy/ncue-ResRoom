@@ -237,6 +237,14 @@ CREATE INDEX IF NOT EXISTS album_upload_links_album_id_idx ON album_upload_links
 -- 權杖本身，讓管理相簿的人之後還能複製連結；查詢仍用 token_hash。舊版建立的連結沒有記錄（NULL），無法再複製
 ALTER TABLE album_upload_links ADD COLUMN IF NOT EXISTS token TEXT;
 
+-- 留言系統（Artalk）每個帳號自己的徽章（src/extensions/artalk/badges.js）；沒有記錄的帳號用擴充功能設定的預設徽章。
+-- 帳號刪除時一起刪除；不包含在網站資料的匯出
+CREATE TABLE IF NOT EXISTS artalk_badges (
+  username TEXT PRIMARY KEY REFERENCES users (username) ON DELETE CASCADE ON UPDATE CASCADE,
+  name     TEXT NOT NULL CONSTRAINT artalk_badges_name_check CHECK (char_length(name) BETWEEN 1 AND 20 AND name = btrim(name)),
+  color    TEXT NOT NULL CONSTRAINT artalk_badges_color_check CHECK (color ~ '^#[0-9a-fA-F]{6}$')
+);
+
 -- 升級舊版 albums：發布時間改成活動日期，舊資料沿用發布當天（台灣時區）
 DO $$
 BEGIN

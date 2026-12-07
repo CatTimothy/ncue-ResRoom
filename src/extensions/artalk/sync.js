@@ -91,13 +91,54 @@ const updateUser = (settings, target, changes, fetchImpl) => adminRequest(settin
   },
 });
 
+/**
+ * 這個帳號的徽章 { badge_name, badge_color }：帳號自己的（./badges.js）優先，沒有時用設定裡管理員或其他帳號的預設；
+ * 都沒有時是 {}，不更改 Artalk 上原本的徽章
+ */
+async function badgeOf(db, settings, user, isAdmin) {
+  const own = await db.prepare('SELECT name, color FROM artalk_badges WHERE username = $1').get(user.username);
+  if (own) return { badge_name: own.name, badge_color: own.color };
+  const name = isAdmin ? settings.adminBadge : settings.userBadge;
+  return name ? { badge_name: name, badge_color: settings.badgeColor } : {};
+}
+
+/** 把 Artalk 上的徽章改成該有的樣子；回傳說明（沒有更動時是空字串），失敗時丟出錯誤 */
+async function updateBadge(db, settings, user, fetchImpl) {
+  const target = await findUser(settings, user.email, fetchImpl);
+  if (!target) return '';
+  const badge = await badgeOf(db, settings, user, Boolean(target.is_admin));
+  if (!badge.badge_name || (badge.badge_name === target.badge_name && badge.badge_color === target.badge_color)) return '';
+  await updateUser(settings, target, badge, fetchImpl);
+  return '已套用到留言系統。';
+}
+
+/** 帳號管理員改了某個帳號的徽章（./badges.js）：立刻套用到 Artalk，回傳說明 */
+export async function applyBadge(db, settings, user, fetchImpl) {
+  if (!settings.server || !user.email || !hasAdmin(settings)) return '已儲存，對方設定 Email 並登入網站後套用到留言系統。';
+  try {
+    return (await updateBadge(db, settings, user, fetchImpl)) || '已儲存。';
+  } catch (error) {
+    return `已儲存，但沒有套用到留言系統：${error.message}`;
+  }
+}
+
+/** 登入時對齊 Artalk 上的徽章；失敗不影響登入 */
+async function syncBadge(db, settings, user, fetchImpl) {
+  if (!hasAdmin(settings)) return;
+  try {
+    await updateBadge(db, settings, user, fetchImpl);
+  } catch (error) {
+    console.warn(`留言系統的徽章沒有更新：${error.message}`);
+  }
+}
+
 /** 建立 Artalk 的使用者；有「網站設定」權限的帳號是 Artalk 的管理員，建立管理員失敗時改建一般使用者。回傳說明 */
-async function createUser(settings, user, password, fetchImpl) {
-  const create = (isAdmin) => adminRequest(settings, '/api/v2/users', {
+async function createUser(db, settings, user, password, fetchImpl) {
+  const create = async (isAdmin) => adminRequest(settings, '/api/v2/users', {
     method: 'POST',
     fetchImpl,
     body: {
-      name: artalkName(user), email: user.email, password, link: '', is_admin: isAdmin, receive_email: false, badge_name: '', badge_color: '',
+      name: artalkName(user), email: user.email, password, link: '', is_admin: isAdmin, receive_email: false, badge_name: '', badge_color: '', ...(await badgeOf(db, settings, user, isAdmin)),
     },
   });
   if (!user.permissions.includes('MANAGE_SITE_CONFIG')) {
@@ -128,15 +169,17 @@ async function accessToken(settings, user, password, fetchImpl) {
  * 登入網站時取得 Artalk 的權杖。密碼對不上（例如帳號是在 Artalk 上另外建立的）或還沒有帳號時，
  * 有設定管理員帳號就把 Artalk 的密碼改成一樣、或建立帳號，再試一次
  */
-async function login(settings, user, password, fetchImpl) {
+async function login(db, settings, user, password, fetchImpl) {
   try {
-    return await accessToken(settings, user, password, fetchImpl);
+    const session = await accessToken(settings, user, password, fetchImpl);
+    await syncBadge(db, settings, user, fetchImpl);
+    return session;
   } catch (error) {
     if (!hasAdmin(settings)) throw error;
   }
   const target = await findUser(settings, user.email, fetchImpl);
-  if (target) await updateUser(settings, target, { password }, fetchImpl);
-  else await createUser(settings, user, password, fetchImpl);
+  if (target) await updateUser(settings, target, { password, ...(await badgeOf(db, settings, user, Boolean(target.is_admin))) }, fetchImpl);
+  else await createUser(db, settings, user, password, fetchImpl);
   return accessToken(settings, user, password, fetchImpl);
 }
 
@@ -146,19 +189,19 @@ const NO_ADMIN = '沒有設定 Artalk 管理員的帳號';
  * 處理網站的帳號事件（src/lib/auth-sync.js），回傳 { note, session }：
  * note 是給操作的人看的說明；session 交給瀏覽器並跟著網站的登入狀態保存（登入、改密碼時是 { token, user }；失敗時是 { error }，沒有 Email 時是 {}，瀏覽器改預填留言欄位）
  */
-export async function onAuthChange(event, { settings, fetchImpl }) {
+export async function onAuthChange(event, { db, settings, fetchImpl }) {
   if (!settings.server) return {};
   const { user } = event;
   try {
     switch (event.type) {
       case 'login': {
         if (!user.email) return { session: {} }; // 沒有 Email 不能登入 Artalk，網站只預填名稱
-        return { session: await login(settings, user, event.password, fetchImpl) };
+        return { session: await login(db, settings, user, event.password, fetchImpl) };
       }
       case 'userCreate': {
         if (!user.email) return {};
         if (!hasAdmin(settings)) return { note: `沒有一起建立留言系統的帳號：${NO_ADMIN}，對方第一次登入網站時會再試一次。` };
-        return { note: await createUser(settings, user, event.password, fetchImpl) };
+        return { note: await createUser(db, settings, user, event.password, fetchImpl) };
       }
       case 'passwordChange':
       case 'passwordReset': {
@@ -168,7 +211,7 @@ export async function onAuthChange(event, { settings, fetchImpl }) {
         if (!hasAdmin(settings)) return { note: `留言系統的密碼沒有一起更改：${NO_ADMIN}，下次登入網站時會再試一次。` };
         const target = await findUser(settings, user.email, fetchImpl);
         if (!target) {
-          const note = await createUser(settings, user, event.password, fetchImpl);
+          const note = await createUser(db, settings, user, event.password, fetchImpl);
           if (!own) return { note };
           return { note, session: await accessToken(settings, user, event.password, fetchImpl).catch((error) => ({ error: error.message })) };
         }

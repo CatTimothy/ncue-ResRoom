@@ -41,6 +41,22 @@ export default {
       default: '',
       maxLength: 200,
     },
+    // 同步的帳號在留言旁顯示的徽章；留空時不更改 Artalk 上原本的徽章
+    adminBadge: {
+      type: 'text',
+      label: '管理員的徽章文字',
+      description: '有「網站設定」權限的帳號（Artalk 管理員）留言時，名稱旁顯示的文字，例如「資源教室」。留空表示不更改 Artalk 上原本的徽章。每個帳號也可以在下方「各帳號的徽章」另外設定。需要設定 Artalk 管理員的帳號，對方下次登入網站時套用。',
+      default: '',
+      maxLength: 20,
+    },
+    userBadge: {
+      type: 'text',
+      label: '其他帳號的徽章文字',
+      description: '其他網站帳號留言時，名稱旁顯示的文字，例如「老師」。留空表示不更改。',
+      default: '',
+      maxLength: 20,
+    },
+    badgeColor: { type: 'text', format: 'color', label: '徽章顏色', description: '', default: '#0083ff', maxLength: 7 },
     site: {
       type: 'text',
       label: 'Artalk 站點名稱',

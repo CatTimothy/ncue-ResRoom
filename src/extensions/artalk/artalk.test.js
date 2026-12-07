@@ -180,3 +180,56 @@ test('the Artalk login is kept with the site session and handed back by me', asy
   const cookie = { Cookie: changed.headers.get('set-cookie').split(';')[0] };
   assert.equal((await account('{ me { username } }', {}, cookie)).sync.sessions.ARTALK.token, `token-${artalk.users[0].id}`);
 });
+
+test('synced accounts get the badge from the settings; empty text keeps the badge on Artalk', async (t) => {
+  const artalk = await fakeArtalk();
+  t.after(async () => {
+    await save({ server: '', ...NO_ADMIN, adminBadge: '', userBadge: '', badgeColor: '#0083ff' });
+    artalk.close();
+  });
+  assert.equal((await save({ badgeColor: 'red' })).errors[0].message, '「徽章顏色」須為 #rrggbb 格式的顏色');
+  await save({ server: artalk.url, ...ADMIN, adminBadge: '資源教室', userBadge: '', badgeColor: '#aa3300' });
+
+  await account(CREATE, { u: 'badge.admin', p: 'badge-password-12', e: 'badge.admin@example.edu.tw', r: ['MANAGE_SITE_CONFIG'] });
+  await account(CREATE, { u: 'badge.user', p: 'badge-password-12', e: 'badge.user@example.edu.tw', r: [] });
+  const [admin, user] = artalk.users;
+  assert.deepEqual([admin.badge_name, admin.badge_color], ['資源教室', '#aa3300']);
+  assert.equal(user.badge_name, '');
+
+  // 改了設定：下次登入時套用；文字留空的那類帳號不動
+  user.badge_name = '在 Artalk 設的';
+  await save({ adminBadge: '輔導室' });
+  await account(LOGIN, { u: 'badge.admin', p: 'badge-password-12' }, {});
+  await account(LOGIN, { u: 'badge.user', p: 'badge-password-12' }, {});
+  assert.equal(admin.badge_name, '輔導室');
+  assert.equal(user.badge_name, '在 Artalk 設的');
+});
+
+test('each account can have its own badge, which wins over the default and is applied right away', async (t) => {
+  const artalk = await fakeArtalk();
+  t.after(async () => {
+    await save({ server: '', ...NO_ADMIN, adminBadge: '', userBadge: '', badgeColor: '#0083ff' });
+    artalk.close();
+  });
+  const SET = 'mutation ($u: String!, $n: String!, $c: String!) { setArtalkBadge(username: $u, name: $n, color: $c) }';
+  await save({ server: artalk.url, ...ADMIN, userBadge: '老師', badgeColor: '#0083ff' });
+  await account(CREATE, { u: 'own.badge', p: 'own-badge-password', e: 'own.badge@example.edu.tw', r: [] });
+  const [user] = artalk.users;
+  assert.equal(user.badge_name, '老師');
+
+  assert.equal((await gql(SET, { u: 'own.badge', n: '心輔老師', c: '#aa3300' })).data.setArtalkBadge, '已套用到留言系統。');
+  assert.deepEqual([user.badge_name, user.badge_color], ['心輔老師', '#aa3300']);
+  assert.deepEqual((await gql('{ artalkBadges { username name color } }')).data.artalkBadges.find((b) => b.username === 'own.badge'), { username: 'own.badge', name: '心輔老師', color: '#aa3300' });
+
+  // 檢查與權限
+  assert.ok((await gql(SET, { u: 'own.badge', n: 'x', c: 'red' })).errors);
+  assert.ok((await gql(SET, { u: 'own.badge', n: 'x'.repeat(21), c: '#000000' })).errors);
+  assert.equal((await gql(SET, { u: 'nobody.here', n: 'x', c: '#000000' })).errors[0].message, '找不到帳號「nobody.here」');
+  const other = (await login('own.badge', 'own-badge-password')).headers;
+  assert.equal((await gql('{ artalkBadges { username } }', {}, other)).errors[0].extensions.code, 'FORBIDDEN');
+
+  // 改回預設
+  await gql(SET, { u: 'own.badge', n: '', c: '#000000' });
+  assert.equal(user.badge_name, '老師');
+  assert.equal((await gql('{ artalkBadges { username } }')).data.artalkBadges.some((b) => b.username === 'own.badge'), false);
+});

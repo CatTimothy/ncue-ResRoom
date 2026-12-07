@@ -15,3 +15,46 @@
   margin: 0 0 0.25rem;
   overflow-wrap: anywhere;
 }
+
+/* 擴充功能設定視窗裡的「各帳號的徽章」 */
+.artalk-badges {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.artalk-badges h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+
+.artalk-badges__list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.artalk-badges__list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 9rem 2.5rem auto;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.artalk-badges__list input[type='color'] {
+  width: 2.5rem;
+  height: 2.25rem;
+  padding: 0.125rem;
+}
+
+@media (max-width: 40rem) {
+  .artalk-badges__list li {
+    grid-template-columns: minmax(0, 1fr) 2.5rem auto;
+  }
+
+  .artalk-badges__user {
+    grid-column: 1 / -1;
+  }
+}

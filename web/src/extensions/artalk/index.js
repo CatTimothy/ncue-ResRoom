@@ -1,4 +1,5 @@
 // 留言（Artalk）的網站部分：最新留言頁，以及每頁內容下方的留言區。說明見 docs/extensions.md
+import BadgeSettings from './BadgeSettings.vue';
 import CommentSection from './CommentSection.vue';
 import LatestComments from './LatestComments.vue';
 import meta, { LATEST_TITLE } from './meta.js';
@@ -17,4 +18,6 @@ export default {
   home: null,
   // 每頁內容下方的元件；依路由的 meta.contentType 與設定決定要不要顯示
   footer: CommentSection,
+  // 擴充功能設定視窗裡、一般設定下方的元件：各帳號的徽章
+  settingsPanel: BadgeSettings,
 };

@@ -3,12 +3,13 @@
 import meta from '../../../web/src/extensions/artalk/meta.js';
 import staticSite from './static.js';
 import { onAuthChange } from './sync.js';
+import { badgesTypeDefs, createBadgesResolvers } from './badges.js';
 
 export default {
   ...meta,
-  typeDefs: [],
-  createResolvers: [],
-  passiveMutations: [],
+  typeDefs: [badgesTypeDefs],
+  createResolvers: [createBadgesResolvers],
+  passiveMutations: ['setArtalkBadge'],
   staticSite,
   onAuthChange,
 };

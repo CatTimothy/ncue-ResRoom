@@ -103,7 +103,7 @@ export default {
 | `atMost`（選填） | 只有 `number`：另一項數值設定的名稱，這項不能大於它，例如預設天數不超過天數上限 |
 | `maxLength`（選填） | 只有 `text`：最多幾個字，預設 200 |
 | `secret`（選填） | 只有 `text`：`true` 時（例如密碼）只存在伺服器，網站與 `static.js` 讀到的一律是空字串，設定視窗顯示成密碼欄，也不會匯出 |
-| `format`（選填） | 只有 `text`：`'url'` 時要是 `http://` 或 `https://` 開頭的網址，空白表示沒有設定 |
+| `format`（選填） | 只有 `text`：`'url'` 時要是 `http://` 或 `https://` 開頭的網址，空白表示沒有設定；`'color'` 時是 `#rrggbb` 的顏色，設定視窗顯示成選色器 |
 | `attribute`（選填） | `true` 時把值寫成 `<html>` 的屬性，例如 `data-documents-preview-height="tall"`，樣式可以直接依設定調整；沒有 JavaScript 時的頁面與靜態網站也有 |
 
 讀取設定：網站用 `../../lib/siteConfig.js` 的 `extensionSettings(key)`，`static.js` 用 `site.settings[key]`，其他伺服器程式用 `src/extensions/state.js` 的 `extensionSettingsOf(db, key)`。三者都已經補上預設值。
@@ -133,6 +133,7 @@ export default {
 
 - `routes` 是 vue-router 的路由，網址要在 `meta.path` 底下。頁面標題預設是 `label`，可以用 `meta: { title }` 改。
 - `home` 是首頁的區塊元件（沒有時寫 `null`），依 `order` 排在主視覺下方。參考 `announcements/HomeSection.vue`。
+- `settingsPanel`（選填）是放在擴充功能設定視窗裡、一般設定下方的元件，給 `meta.js` 的 `settings` 表達不了的設定，例如留言系統的「各帳號的徽章」（`artalk/BadgeSettings.vue`）。它自己負責儲存。
 - `footer` 是放在**每一頁**內容下方的元件（沒有時寫 `null`），收到 `route` 屬性，自己決定要不要顯示。路由的 `meta.contentType` 標示頁面內容的種類：`home`、`page`（自訂頁面）、`announcement`、`announcementList`、`album`、`albumList`、`documents`；網站設定等管理頁沒有。內容找不到時 `../../lib/page.js` 的 `contentMissing` 是 `true`。參考 `artalk/CommentSection.vue`。
 - 新增有內容的網址時，記得在路由加上 `meta: { contentType }`，`footer` 才知道這是什麼頁面。
 - 停用時，網址會顯示「找不到這個頁面」，選單連結與首頁區塊也會隱藏。

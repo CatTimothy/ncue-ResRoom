@@ -1,8 +1,9 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, shallowRef } from 'vue';
 import EditorDialog from './EditorDialog.vue';
 import { useEditor } from '../composables/useEditor.js';
 import { extensionMeta } from '../extensions/meta.js';
+import { EXTENSIONS } from '../extensions/index.js';
 import { settingRange } from '../shared/extensionSettings.js';
 import { saveExtensionSettings } from '../lib/api.js';
 import { extensionSettings, extensionStates } from '../lib/siteConfig.js';
@@ -13,9 +14,12 @@ const { dialog, form, changed, busy, error, show, run } = useEditor({ values: {}
 const extension = ref(null); // 基本資料（meta.js）
 const secretsSet = ref([]); // 已經設定的 secret
 let original = {};
+/** 擴充功能自己的設定元件（web index.js 的 settingsPanel，選填），放在一般設定下方 */
+const panel = shallowRef(null);
 
 function open(key) {
   extension.value = extensionMeta(key);
+  panel.value = EXTENSIONS.find((item) => item.key === key)?.settingsPanel ?? null;
   original = extensionSettings(key);
   secretsSet.value = extensionStates.value?.find((item) => item.key === key)?.secretsSet ?? [];
   show({ values: { ...original }, clear: {} });
@@ -80,6 +84,7 @@ defineExpose({ open });
           :placeholder="secretsSet.includes(name) ? '••••••••' : ''"
           :disabled="form.clear[name]"
         />
+        <input v-else-if="setting.type === 'text' && setting.format === 'color'" v-model="form.values[name]" type="color" />
         <input
           v-else-if="setting.type === 'text'"
           v-model.trim="form.values[name]"
@@ -103,5 +108,6 @@ defineExpose({ open });
     <div>
       <button type="button" class="button button--small button--quiet" @click="resetDefaults">全部回復預設值</button>
     </div>
+    <component :is="panel" v-if="panel" />
   </EditorDialog>
 </template>
