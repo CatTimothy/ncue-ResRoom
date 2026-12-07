@@ -22,9 +22,10 @@ export function createArtalkProxy({ manager, allowedOrigins = [] }) {
     const headers = Object.fromEntries(Object.entries(req.headers).filter(([name]) => !DROPPED.has(name)));
     if (headers.origin) headers.origin = PROXY_ORIGIN;
     if (headers.referer) headers.referer = `${PROXY_ORIGIN}/`;
-    // 用連線本身的位址，不信任瀏覽器送來的 X-Forwarded-For
-    headers['x-forwarded-for'] = req.socket.remoteAddress ?? '';
-    headers['x-forwarded-proto'] = req.socket.encrypted ? 'https' : 'http';
+    // 訪客真正的 IP（src/lib/client-ip.js：有 TRUST_PROXY 時取可信任的代理看到的位址），Artalk 依此記錄留言的 IP；
+    // 不直接轉送瀏覽器送來的 X-Forwarded-For，以免被偽造
+    headers['x-forwarded-for'] = req.clientIp ?? req.socket.remoteAddress ?? '';
+    headers['x-forwarded-proto'] = req.clientProto ?? (req.socket.encrypted ? 'https' : 'http');
 
     const upstream = httpRequest({
       host: '127.0.0.1',

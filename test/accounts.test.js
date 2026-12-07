@@ -465,3 +465,16 @@ test('user managers can set a new password for another account, which signs them
   assert.ok((await login('forgot.one', 'forgot-password-1')).errors);
   assert.equal((await login('forgot.one', 'reset-password-123')).user.username, 'forgot.one');
 });
+
+test('behind a trusted reverse proxy, login limits are per visitor IP, not shared through the proxy', async (t) => {
+  const site = await start({ trustProxy: 1 });
+  t.after(() => site.stop());
+  await saveUser(site.db, 'proxied', PASSWORD);
+  const LOGIN = 'mutation ($u: String!, $p: String!) { login(username: $u, password: $p) { username } }';
+  const attempt = async (ip, password) => (await post(site.base, LOGIN, { u: 'proxied', p: password }, { 'X-Forwarded-For': ip })).json();
+  for (let i = 0; i < 10; i += 1) assert.equal((await attempt('198.51.100.1', 'wrong-password-000')).errors[0].extensions.code, 'BAD_CREDENTIALS');
+  assert.equal((await attempt('198.51.100.1', PASSWORD)).errors[0].extensions.code, 'TOO_MANY_REQUESTS');
+  // 同一個代理後面的另一位訪客不受影響；訪客自己在前面加的假位址不算
+  assert.equal((await attempt('6.6.6.6, 198.51.100.2', PASSWORD)).data.login.username, 'proxied');
+  assert.equal((await attempt('198.51.100.1, 198.51.100.3', PASSWORD)).data.login.username, 'proxied');
+});

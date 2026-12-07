@@ -10,6 +10,7 @@ import { createSiteDataHandler, SITE_DATA_PATH } from './http/site-data.js';
 import { createStaticHandler } from './http/static.js';
 import { createStaticSiteHandler, STATIC_SITE_PATH } from './http/static-site.js';
 import { respond } from './http/respond.js';
+import { clientIp, clientProto } from './lib/client-ip.js';
 import { createSessions } from './lib/sessions.js';
 import { createStorage } from './lib/storage.js';
 import { EXTENSIONS } from './extensions/index.js';
@@ -17,9 +18,10 @@ import { isExtensionEnabled } from './extensions/state.js';
 
 /**
  * services：啟動擴充功能的背景程式（例如內建的 Artalk）；src/server.js 會開啟，測試預設不開。
+ * trustProxy：網站前面可信任的反向代理層數（src/lib/client-ip.js），訪客的 IP 存在 req.clientIp。
  * restart：整個網站的重新啟動 { method, run() }（src/graphql/system.js），由 src/server.js 提供；null 表示不能重新啟動
  */
-export async function createApp({ databaseUrl, dataDir, publicDir = null, production = false, allowedOrigins = [], siteUrl = null, services = false, restart = null }) {
+export async function createApp({ databaseUrl, dataDir, publicDir = null, production = false, allowedOrigins = [], siteUrl = null, services = false, restart = null, trustProxy = 0 }) {
   const db = await openDb(databaseUrl);
   const storage = createStorage({ db, dataDir });
   const sessions = createSessions({ db, production });
@@ -49,6 +51,9 @@ export async function createApp({ databaseUrl, dataDir, publicDir = null, produc
   const serveSeo = createSeoHandler({ noscript, siteUrl });
 
   async function handle(req, res) {
+    // 訪客真正的 IP 與協定（網站在反向代理後面時，連線的位址是代理本身）
+    req.clientIp = clientIp(req, trustProxy);
+    req.clientProto = clientProto(req, trustProxy);
     const { pathname, search, searchParams } = new URL(req.url, 'http://localhost');
     for (const { extension, prefix, handle: handleExtension } of extensionHttp) {
       if (pathname !== prefix && !pathname.startsWith(`${prefix}/`)) continue;

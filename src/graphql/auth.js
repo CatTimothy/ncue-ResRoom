@@ -103,7 +103,8 @@ export function createAuthResolvers({ db, sessions }) {
 
     Mutation: {
       async login(_, { username, password }, context) {
-        const key = `${context.req.socket.remoteAddress}:${username}`;
+        // 網站在反向代理後面時用訪客真正的 IP（TRUST_PROXY），否則所有人會共用同一個限制
+        const key = `${context.req.clientIp ?? context.req.socket.remoteAddress}:${username}`;
         await recordAttempt(key);
 
         const user = await db.prepare('SELECT * FROM users WHERE username = $1').get(username);

@@ -34,6 +34,8 @@ const { server, db, stopServices } = await createApp({
   siteUrl: process.env.SITE_URL || null,
   services: true,
   restart: createRestart(),
+  // 網站前面有幾層反向代理（nginx、CDN 等），用來取得訪客真正的 IP；直接面對訪客時是 0
+  trustProxy: Number(process.env.TRUST_PROXY) || 0,
   allowedOrigins: (process.env.CORS_ORIGINS || '').split(',').map((origin) => origin.trim()).filter(Boolean),
 }).catch((error) => {
   console.error(`無法啟動：${error.message}`);
