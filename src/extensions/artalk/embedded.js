@@ -318,6 +318,17 @@ export function createEmbeddedArtalk({
   const manager = {
     /** 設定改變後呼叫（網站內容改變時也會呼叫），立刻檢查要不要啟動、停止或重新啟動 */
     refresh: reconcile,
+    /** 立刻重新啟動（設定視窗的按鈕）：停止目前的程式，不等重試的延遲；下載失敗的也會再下載一次 */
+    restart() {
+      busy = busy.then(async () => {
+        clearTimeout(restartTimer);
+        restartTimer = null;
+        restartDelay = 1000;
+        await stopChild();
+        setStatus('stopped');
+      });
+      return reconcile();
+    },
     isRunning: () => state.status === 'running',
     internalUrl: () => `http://127.0.0.1:${port}`,
     port: () => port,

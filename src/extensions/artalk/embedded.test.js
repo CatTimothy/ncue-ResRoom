@@ -199,3 +199,23 @@ test('a port already in use is reported instead of starting Artalk', async (t) =
   assert.match(manager.status().message, new RegExp(`連接埠 ${port} 已經有其他程式在使用`));
   assert.equal(existsSync(join(dataDir, 'artalk', 'run', 'admin.json')), false); // 沒有執行 Artalk
 });
+
+test('restarting starts a new Artalk process right away', async (t) => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'artalk-restart-'));
+  const port = await freePort();
+  await save({ mode: 'embedded', port });
+  fakeInstall(dataDir);
+  const manager = createEmbeddedArtalk({ db: app.db, dataDir, databaseUrl: 'postgres://u:p@127.0.0.1/site', autoInstall: false, log: () => {} });
+  t.after(async () => {
+    await manager.stop();
+    await save({ mode: 'embedded', port: 23366 });
+    rmSync(dataDir, { recursive: true, force: true });
+  });
+  await until(() => manager.isRunning());
+  const started = manager.status().lines.filter((line) => line.includes('fake artalk started')).length;
+  await manager.restart();
+  assert.equal(manager.isRunning(), true);
+  assert.equal(manager.status().lines.filter((line) => line.includes('fake artalk started')).length, started + 1);
+  // 測試的網站沒有啟動內建的 Artalk，只能由 MANAGE_SITE_CONFIG 呼叫
+  assert.equal((await gql('mutation { restartArtalk { status } }', {}, {})).errors[0].extensions.code, 'UNAUTHENTICATED');
+});

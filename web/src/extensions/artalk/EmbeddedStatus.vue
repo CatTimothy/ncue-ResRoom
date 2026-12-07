@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { extensionSettings } from '../../lib/siteConfig.js';
-import { fetchArtalkStatus } from './api.js';
+import { fetchArtalkStatus, restartArtalk } from './api.js';
 
 // 擴充功能設定視窗裡的「內建 Artalk 的狀態」：執行方式是內建時顯示，開著視窗時每 3 秒更新一次
 const LABELS = {
@@ -19,6 +19,19 @@ const embedded = computed(() => extensionSettings('ARTALK').mode === 'embedded')
 const state = ref(null);
 const error = ref('');
 let timer = null;
+const restarting = ref(false);
+
+async function restart() {
+  restarting.value = true;
+  error.value = '';
+  try {
+    state.value = await restartArtalk();
+  } catch (reason) {
+    error.value = reason.message;
+  } finally {
+    restarting.value = false;
+  }
+}
 
 async function load() {
   try {
@@ -44,6 +57,14 @@ onBeforeUnmount(() => clearInterval(timer));
       <p>
         <span class="tag" :class="{ 'tag--warning': !['running', 'stopped'].includes(state.status) }">{{ LABELS[state.status] ?? state.status }}</span>
         Artalk {{ state.version }}<template v-if="state.message">：{{ state.message }}</template>
+      </p>
+      <p>
+        <button
+          type="button"
+          class="button button--small button--quiet"
+          :disabled="restarting || ['installing', 'starting', 'disabled', 'unsupported'].includes(state.status)"
+          @click="restart"
+        >{{ restarting ? '重新啟動中…' : '重新啟動' }}</button>
       </p>
       <details v-if="state.log.length">
         <summary>最後幾行輸出</summary>

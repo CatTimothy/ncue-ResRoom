@@ -18,16 +18,30 @@ export const statusTypeDefs = /* GraphQL */ `
     "需要 MANAGE_SITE_CONFIG"
     artalkStatus: ArtalkStatus!
   }
+
+  extend type Mutation {
+    "需要 MANAGE_SITE_CONFIG。重新啟動內建的 Artalk，回傳重新啟動後的狀態"
+    restartArtalk: ArtalkStatus!
+  }
 `;
+
+function statusOf(db) {
+  const manager = embeddedArtalkOf(db);
+  if (!manager) return { status: 'disabled', message: '這個網站沒有啟動內建的留言系統', version: ARTALK_VERSION, log: [] };
+  const { status, message, lines } = manager.status();
+  return { status, message, version: ARTALK_VERSION, log: lines };
+}
 
 export function createStatusResolvers({ db }) {
   return {
     Query: withPermission('MANAGE_SITE_CONFIG', {
-      artalkStatus() {
+      artalkStatus: () => statusOf(db),
+    }),
+    Mutation: withPermission('MANAGE_SITE_CONFIG', {
+      async restartArtalk() {
         const manager = embeddedArtalkOf(db);
-        if (!manager) return { status: 'disabled', message: '這個網站沒有啟動內建的留言系統', version: ARTALK_VERSION, log: [] };
-        const { status, message, lines } = manager.status();
-        return { status, message, version: ARTALK_VERSION, log: lines };
+        if (manager) await manager.restart();
+        return statusOf(db);
       },
     }),
   };

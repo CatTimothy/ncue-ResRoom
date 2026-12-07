@@ -11,7 +11,7 @@ export default {
   ...meta,
   typeDefs: [badgesTypeDefs, statusTypeDefs],
   createResolvers: [createBadgesResolvers, createStatusResolvers],
-  passiveMutations: ['setArtalkBadge'],
+  passiveMutations: ['setArtalkBadge', 'restartArtalk'],
   staticSite,
   onAuthChange,
   // 內建的 Artalk：/artalk 的反向代理與程式管理（./embedded.js）
