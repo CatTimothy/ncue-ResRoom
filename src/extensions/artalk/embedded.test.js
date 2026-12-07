@@ -54,7 +54,8 @@ test('Artalk gets its settings from environment variables, never the site\'s own
   assert.deepEqual(databaseEnv('postgres://svc:p%40ss@db.local:5433/site?sslmode=require'), {
     ATK_DB_TYPE: 'pgsql', ATK_DB_HOST: 'db.local', ATK_DB_PORT: '5433', ATK_DB_USER: 'svc', ATK_DB_PASSWORD: 'p@ss', ATK_DB_NAME: 'site', ATK_DB_SSL: 'true', ATK_DB_TABLE_PREFIX: 'atk_',
   });
-  const env = artalkEnv({ port: 23400, secrets: { appKey: 'k' }, databaseUrl: 'postgres://u:p@h/d', siteUrl: 'https://site.example', sessionDays: 7 });
+  const env = artalkEnv({ port: 23400, secrets: { appKey: 'k' }, databaseUrl: 'postgres://u:p@h/d', siteUrl: 'https://site.example', sessionDays: 7, imageDir: '/srv/data/artalk/images' });
+  assert.equal(env.ATK_IMG_UPLOAD_PATH, '/srv/data/artalk/images');
   assert.equal(env.ATK_SITE_DEFAULT, '本站');
   assert.equal(env.ATK_HOST, '127.0.0.1');
   assert.equal(env.ATK_TRUSTED_DOMAINS, PROXY_ORIGIN);
@@ -80,6 +81,9 @@ test('the embedded Artalk is started with a sync admin, proxied under /artalk an
   const port = await freePort();
   await save({ mode: 'embedded', port });
   fakeInstall(dataDir);
+  // 舊版存在 Artalk 預設位置的圖片會搬到 DATA_DIR/artalk/images
+  mkdirSync(join(dataDir, 'artalk', 'run', 'data', 'artalk-img'), { recursive: true });
+  writeFileSync(join(dataDir, 'artalk', 'run', 'data', 'artalk-img', 'old.png'), 'png');
   // DATA_DIR 常是相對路徑（./data），Artalk 在別的工作目錄執行也要找得到執行檔
   const manager = createEmbeddedArtalk({
     db: app.db, dataDir: relative(process.cwd(), dataDir), databaseUrl: 'postgres://svc:pw@127.0.0.1:5432/site', autoInstall: false, log: () => {},
@@ -92,6 +96,7 @@ test('the embedded Artalk is started with a sync admin, proxied under /artalk an
   });
 
   await until(() => manager.isRunning());
+  assert.equal(readFileSync(join(dataDir, 'artalk', 'images', 'old.png'), 'utf8'), 'png');
   const secrets = JSON.parse(readFileSync(join(dataDir, 'artalk', 'secrets.json'), 'utf8'));
   // 啟動前先用 artalk admin 設定同步用的管理員，資料庫與連接埠用環境變數傳入
   const admin = JSON.parse(readFileSync(join(dataDir, 'artalk', 'run', 'admin.json'), 'utf8'));
@@ -166,4 +171,23 @@ test('/artalk is answered by the site, and not found when the extension is disab
   assert.equal((await fetch(`${app.base}/artalk/api/v2/version`)).status, 503);
   await gql('mutation { setExtensionEnabled(key: "ARTALK", enabled: false) { key } }');
   assert.equal((await fetch(`${app.base}/artalk/api/v2/version`)).status, 404);
+});
+
+test('a port already in use is reported instead of starting Artalk', async (t) => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'artalk-port-'));
+  const busy = createServer();
+  await new Promise((resolve) => { busy.listen(0, '127.0.0.1', resolve); });
+  const { port } = busy.address();
+  await save({ mode: 'embedded', port });
+  fakeInstall(dataDir);
+  const manager = createEmbeddedArtalk({ db: app.db, dataDir, databaseUrl: 'postgres://u:p@127.0.0.1/site', autoInstall: false, log: () => {} });
+  t.after(async () => {
+    await manager.stop();
+    busy.close();
+    await save({ mode: 'embedded', port: 23366 });
+    rmSync(dataDir, { recursive: true, force: true });
+  });
+  await until(() => manager.status().status === 'failed');
+  assert.match(manager.status().message, new RegExp(`連接埠 ${port} 已經有其他程式在使用`));
+  assert.equal(existsSync(join(dataDir, 'artalk', 'run', 'admin.json')), false); // 沒有執行 Artalk
 });

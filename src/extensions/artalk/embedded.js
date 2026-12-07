@@ -2,8 +2,9 @@
 // Artalk 只聽 127.0.0.1，瀏覽器經過 ./proxy.js 的 /artalk 存取，和網站同一個網域。
 // 留言存在網站的 PostgreSQL（資料表前綴 atk_）；APP_KEY 與同步帳號用的管理員在第一次啟動時隨機產生，存在 DATA_DIR/artalk/secrets.json
 import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { extensionStates } from '../state.js';
 import { getLimits } from '../../lib/limits.js';
@@ -68,7 +69,7 @@ export function databaseEnv(databaseUrl) {
  * Artalk 的設定全部用環境變數傳入（對應 artalk.yml 的欄位，前綴 ATK_），不寫設定檔。
  * 只傳必要的環境變數，網站自己的 DATABASE_URL 等不會帶過去
  */
-export function artalkEnv({ port, secrets, databaseUrl, siteUrl, sessionDays }) {
+export function artalkEnv({ port, secrets, databaseUrl, siteUrl, sessionDays, imageDir }) {
   return {
     PATH: process.env.PATH ?? '',
     ATK_HOST: '127.0.0.1',
@@ -84,9 +85,20 @@ export function artalkEnv({ port, secrets, databaseUrl, siteUrl, sessionDays }) 
     ATK_HTTP_PROXY_HEADER: 'X-Forwarded-For',
     ATK_LOG_ENABLED: 'false', // 輸出由網站接收
     // 上傳的圖片網址要加上 /artalk 才會經過代理
+    // 留言者上傳的圖片存在 DATA_DIR/artalk/images，跟著 DATA_DIR 備份
+    ATK_IMG_UPLOAD_PATH: imageDir,
     ATK_IMG_UPLOAD_PUBLIC_PATH: `${PUBLIC_PREFIX}/static/images/`,
     ...databaseEnv(databaseUrl),
   };
+}
+
+/** 127.0.0.1 的這個連接埠能不能用（沒有其他程式在用） */
+export function isPortFree(port) {
+  return new Promise((resolve) => {
+    const probe = createServer();
+    probe.once('error', () => resolve(false));
+    probe.listen(port, '127.0.0.1', () => probe.close(() => resolve(true)));
+  });
 }
 
 /** 執行一次 Artalk 的指令並等它結束；失敗時丟出含輸出的錯誤 */
@@ -162,7 +174,18 @@ export function createEmbeddedArtalk({
     if (!existsSync(configFile)) writeFileSync(configFile, '# 設定由網站用 ATK_ 環境變數傳入，見 src/extensions/artalk/embedded.js\n');
     const common = ['-w', workdir, '-c', configFile];
     port = settings.port;
-    const env = artalkEnv({ port, secrets, databaseUrl, siteUrl, sessionDays: (await getLimits(db)).sessionDays });
+    // 最常見的啟動失敗：同一台主機另外架設的 Artalk 已經用了預設的 23366
+    if (!(await isPortFree(port))) {
+      setStatus('failed', `連接埠 ${port} 已經有其他程式在使用（例如另外架設的 Artalk），請在設定改用其他連接埠，或執行方式改為外部`);
+      scheduleRestart();
+      return;
+    }
+    // 舊版沒有指定位置時，圖片存在 Artalk 預設的 run/data/artalk-img，搬到新的位置
+    const imageDir = join(dir, 'images');
+    const oldImageDir = join(workdir, 'data', 'artalk-img');
+    if (!existsSync(imageDir) && existsSync(oldImageDir)) renameSync(oldImageDir, imageDir);
+    mkdirSync(imageDir, { recursive: true });
+    const env = artalkEnv({ port, secrets, databaseUrl, siteUrl, imageDir, sessionDays: (await getLimits(db)).sessionDays });
     setStatus('starting');
     // 每次啟動都把同步用的管理員設成 secrets.json 的資料（不存在時建立）
     try {
@@ -194,7 +217,9 @@ export function createEmbeddedArtalk({
         setStatus('stopped');
         return;
       }
-      setStatus('failed', `Artalk 意外結束（${signal ?? `結束代碼 ${code}`}），${restartDelay / 1000} 秒後重新啟動`);
+      // 附上最後一行輸出，通常就是失敗的原因
+      const reason = state.lines.at(-1)?.replace(/\x1b\[[0-9;]*m/g, '').trim();
+      setStatus('failed', `Artalk 意外結束（${signal ?? `結束代碼 ${code}`}${reason ? `：${reason}` : ''}），${restartDelay / 1000} 秒後重新啟動`);
       scheduleRestart();
     });
 
