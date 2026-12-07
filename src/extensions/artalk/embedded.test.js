@@ -17,7 +17,8 @@ const save = (settings) => gql(SAVE, { settings: JSON.stringify(settings) });
 const FAKE_ARTALK = `#!${process.execPath}
 const { writeFileSync } = require('node:fs');
 const { createServer } = require('node:http');
-const [command, ...args] = process.argv.slice(2);
+// 前面是 -w <資料夾> -c <設定檔>，接著是指令
+const [, , , , command, ...args] = process.argv.slice(2);
 if (command === 'gen') {
   writeFileSync(args[1], 'login_timeout: 259200\\n');
   process.exit(0);
@@ -58,7 +59,8 @@ test('Artalk gets its settings from environment variables, never the site\'s own
   assert.deepEqual(databaseEnv('postgres://svc:p%40ss@db.local:5433/site?sslmode=require'), {
     ATK_DB_TYPE: 'pgsql', ATK_DB_HOST: 'db.local', ATK_DB_PORT: '5433', ATK_DB_USER: 'svc', ATK_DB_PASSWORD: 'p@ss', ATK_DB_NAME: 'site', ATK_DB_SSL: 'true', ATK_DB_TABLE_PREFIX: 'atk_',
   });
-  const env = artalkEnv({ port: 23400, secrets: { appKey: 'k' }, databaseUrl: 'postgres://u:p@h/d', siteUrl: 'https://site.example', sessionDays: 7, imageDir: '/srv/data/artalk/images' });
+  const env = artalkEnv({ port: 23400, secrets: { appKey: 'k' }, databaseUrl: 'postgres://u:p@h/d', siteUrl: 'https://site.example', sessionDays: 7, imageDir: '/srv/data/artalk/images', workdir: '/srv/data/artalk/run' });
+  assert.equal(env.HOME, '/srv/data/artalk/run');
   assert.equal(env.ATK_IMG_UPLOAD_PATH, '/srv/data/artalk/images');
   assert.equal(env.ATK_SITE_DEFAULT, '本站');
   assert.equal(env.ATK_HOST, '127.0.0.1');
@@ -106,7 +108,7 @@ test('the embedded Artalk is started with a sync admin, proxied under /artalk an
   const secrets = JSON.parse(readFileSync(join(dataDir, 'artalk', 'secrets.json'), 'utf8'));
   // 啟動前先用 artalk admin 設定同步用的管理員，資料庫與連接埠用環境變數傳入
   const admin = JSON.parse(readFileSync(join(dataDir, 'artalk', 'run', 'admin.json'), 'utf8'));
-  assert.deepEqual(admin.args, ['-w', join(dataDir, 'artalk', 'run'), '-c', join(dataDir, 'artalk', 'run', 'artalk.yml'), '--name', secrets.admin.name, '--email', secrets.admin.email, '--password', secrets.admin.password]);
+  assert.deepEqual(admin.args, ['--name', secrets.admin.name, '--email', secrets.admin.email, '--password', secrets.admin.password]);
   assert.deepEqual([admin.port, admin.db], [String(port), 'site']);
   assert.deepEqual(manager.adminSettings(), { adminName: secrets.admin.name, adminEmail: secrets.admin.email, adminPassword: secrets.admin.password });
   assert.equal(manager.internalUrl(), `http://127.0.0.1:${port}`);

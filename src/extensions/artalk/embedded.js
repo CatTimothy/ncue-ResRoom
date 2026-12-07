@@ -69,9 +69,14 @@ export function databaseEnv(databaseUrl) {
  * Artalk 的設定全部用環境變數傳入（對應 artalk.yml 的欄位，前綴 ATK_），不寫設定檔。
  * 只傳必要的環境變數，網站自己的 DATABASE_URL 等不會帶過去
  */
-export function artalkEnv({ port, secrets, databaseUrl, siteUrl, sessionDays, imageDir }) {
+export function artalkEnv({ port, secrets, databaseUrl, siteUrl, sessionDays, imageDir, workdir }) {
   return {
     PATH: process.env.PATH ?? '',
+    // Artalk 找不到資料夾時會用家目錄（~/.local、~/.config）；主機的其他位置可能是唯讀的，所以都指到 DATA_DIR 裡
+    HOME: workdir,
+    XDG_CONFIG_HOME: join(workdir, '.config'),
+    XDG_DATA_HOME: join(workdir, '.local', 'share'),
+    XDG_CACHE_HOME: join(workdir, '.cache'),
     ATK_HOST: '127.0.0.1',
     ATK_PORT: String(port),
     ATK_APP_KEY: secrets.appKey,
@@ -170,6 +175,7 @@ export function createEmbeddedArtalk({
     secrets ??= loadSecrets(dir);
     mkdirSync(workdir, { recursive: true });
     const configFile = join(workdir, 'artalk.yml');
+    // 這兩個參數要放在指令名稱前面：放在 gen config <檔案> 後面時 Artalk 讀不到 -w，會改用家目錄
     const common = ['-w', workdir, '-c', configFile];
     port = settings.port;
     // 最常見的啟動失敗：同一台主機另外架設的 Artalk 已經用了預設的 23366
@@ -183,13 +189,13 @@ export function createEmbeddedArtalk({
     const oldImageDir = join(workdir, 'data', 'artalk-img');
     if (!existsSync(imageDir) && existsSync(oldImageDir)) renameSync(oldImageDir, imageDir);
     mkdirSync(imageDir, { recursive: true });
-    const env = artalkEnv({ port, secrets, databaseUrl, siteUrl, imageDir, sessionDays: (await getLimits(db)).sessionDays });
+    const env = artalkEnv({ port, secrets, databaseUrl, siteUrl, imageDir, workdir, sessionDays: (await getLimits(db)).sessionDays });
     setStatus('starting');
     // 設定檔用 Artalk 自己產生的預設值（沒有寫到的項目會是 0，例如登入有效時間），網站的設定再用 ATK_ 環境變數蓋過。
     // 給 -c 指定位置，Artalk 才不會到使用者的家目錄產生設定檔。舊版留下的空白設定檔也換掉
     if (!existsSync(configFile) || readFileSync(configFile, 'utf8').startsWith('# 設定由網站')) {
       try {
-        await runOnce(spawnImpl, binary, ['gen', 'config', configFile, '-f', ...common], { cwd: workdir, env });
+        await runOnce(spawnImpl, binary, [...common, 'gen', 'config', configFile, '-f'], { cwd: workdir, env });
       } catch (error) {
         setStatus('failed', `無法產生 Artalk 的設定檔：${error.message}`);
         scheduleRestart();
@@ -199,7 +205,7 @@ export function createEmbeddedArtalk({
     // 每次啟動都把同步用的管理員設成 secrets.json 的資料（不存在時建立）
     try {
       const { name, email, password } = secrets.admin;
-      await runOnce(spawnImpl, binary, ['admin', ...common, '--name', name, '--email', email, '--password', password], { cwd: workdir, env });
+      await runOnce(spawnImpl, binary, [...common, 'admin', '--name', name, '--email', email, '--password', password], { cwd: workdir, env });
     } catch (error) {
       setStatus('failed', `無法建立同步用的 Artalk 管理員：${error.message}`);
       scheduleRestart();
@@ -207,7 +213,7 @@ export function createEmbeddedArtalk({
     }
     if (closed || stopping) return;
 
-    const current = spawnImpl(binary, ['server', ...common], { cwd: workdir, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const current = spawnImpl(binary, [...common, 'server'], { cwd: workdir, env, stdio: ['ignore', 'pipe', 'pipe'] });
     child = current;
     let buffer = '';
     const onData = (chunk) => {
