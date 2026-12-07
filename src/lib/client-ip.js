@@ -5,10 +5,21 @@
 /** IPv4 對應的 IPv6（::ffff:1.2.3.4）寫成 1.2.3.4 */
 const normalize = (address) => address.trim().replace(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/, '$1');
 
-/** trustProxy 是網站前面可信任的代理層數（0 表示直接面對訪客） */
-export function clientIp(req, trustProxy = 0) {
+/** 看起來像 IP 位址（IPv4 或 IPv6），不是任意文字 */
+const looksLikeIp = (value) => /^[0-9a-f:.]{2,45}$/i.test(value) && /[.:]/.test(value);
+
+/**
+ * trustProxy 是網站前面可信任的代理層數（0 表示直接面對訪客）。
+ * ipHeader（CLIENT_IP_HEADER，例如 Cloudflare 的 CF-Connecting-IP）是代理放訪客 IP 的標頭：
+ * 有可信任的代理而且標頭有值時直接採用，不用數 X-Forwarded-For 的層數
+ */
+export function clientIp(req, trustProxy = 0, ipHeader = '') {
   const socket = normalize(req.socket?.remoteAddress ?? '');
   if (!trustProxy) return socket;
+  if (ipHeader) {
+    const value = normalize(String(req.headers[ipHeader.toLowerCase()] ?? '').split(',')[0]);
+    if (looksLikeIp(value)) return value;
+  }
   const header = req.headers['x-forwarded-for'];
   const forwarded = (Array.isArray(header) ? header.join(',') : header ?? '').split(',').map(normalize).filter(Boolean);
   // 連線的位址是最後一層代理；chain 由遠到近

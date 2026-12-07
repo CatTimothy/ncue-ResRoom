@@ -36,6 +36,8 @@ const { server, db, stopServices } = await createApp({
   restart: createRestart(),
   // 網站前面有幾層反向代理（nginx、CDN 等），用來取得訪客真正的 IP；直接面對訪客時是 0
   trustProxy: Number(process.env.TRUST_PROXY) || 0,
+  // 代理放訪客 IP 的標頭，例如 Cloudflare 的 CF-Connecting-IP；要和 TRUST_PROXY 一起設定
+  clientIpHeader: process.env.CLIENT_IP_HEADER?.trim() || '',
   allowedOrigins: (process.env.CORS_ORIGINS || '').split(',').map((origin) => origin.trim()).filter(Boolean),
 }).catch((error) => {
   console.error(`無法啟動：${error.message}`);
