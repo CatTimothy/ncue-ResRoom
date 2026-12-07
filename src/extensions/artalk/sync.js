@@ -1,7 +1,7 @@
 // 網站帳號與 Artalk 帳號的同步，在伺服器上用擴充功能設定裡的 Artalk 管理員帳號登入，以管理員權杖呼叫 Artalk 的管理 API：
 // 新增帳號時建立、改密碼時一起改、改名稱或 Email 時一起改；登入網站時用同一組密碼取得 Artalk 的權杖交給瀏覽器。
 // 管理員的密碼與權杖只存在伺服器，不會傳到瀏覽器。Artalk 的 API 見 https://artalk.js.org/http-api.html
-import { artalkName } from '../../../web/src/extensions/artalk/meta.js';
+import { artalkName, artalkSiteName } from '../../../web/src/extensions/artalk/meta.js';
 import { resolveArtalkSettings } from './embedded.js';
 
 const TIMEOUT_MS = 5000; // Artalk 沒有回應時不要拖住網站的登入
@@ -91,6 +91,29 @@ const updateUser = (settings, target, changes, fetchImpl) => adminRequest(settin
     ...changes,
   },
 });
+
+// 已經確認存在的站點：`${伺服器} ${名稱}`，不用每次都問 Artalk
+const knownSites = new Set();
+
+/**
+ * 設定裡的站點在 Artalk 上不存在時自動建立（需要管理員），回傳說明（沒有建立時是空字串）。
+ * 外部的 Artalk 沒有填站點名稱時用它的預設站點，不需要建立
+ */
+export async function ensureArtalkSite(db, rawSettings, { siteUrl = null, fetchImpl } = {}) {
+  const settings = resolveArtalkSettings(db, rawSettings);
+  const name = artalkSiteName(settings);
+  if (!settings.server || !name || !hasAdmin(settings)) return '';
+  const key = `${settings.server} ${name}`;
+  if (knownSites.has(key)) return '';
+  const { sites = [] } = await adminRequest(settings, '/api/v2/sites', { fetchImpl });
+  if (sites.some((site) => site.name === name)) {
+    knownSites.add(key);
+    return '';
+  }
+  await adminRequest(settings, '/api/v2/sites', { method: 'POST', fetchImpl, body: { name, urls: siteUrl ? [siteUrl] : [] } });
+  knownSites.add(key);
+  return `已在留言系統建立站點「${name}」。`;
+}
 
 /**
  * 這個帳號的徽章 { badge_name, badge_color }：帳號自己的（./badges.js）優先，沒有時用設定裡管理員或其他帳號的預設；
@@ -200,6 +223,8 @@ export async function onAuthChange(event, { db, settings: rawSettings, fetchImpl
     switch (event.type) {
       case 'login': {
         if (!user.email) return { session: {} }; // 沒有 Email 不能登入 Artalk，網站只預填名稱
+        // 站點還不存在時（例如剛改了站點名稱）先建立，留言區才不會顯示找不到站點；失敗不影響登入
+        await ensureArtalkSite(db, rawSettings, { fetchImpl }).catch((error) => console.warn(`留言系統的站點沒有建立：${error.message}`));
         return { session: await login(db, settings, user, event.password, fetchImpl) };
       }
       case 'userCreate': {

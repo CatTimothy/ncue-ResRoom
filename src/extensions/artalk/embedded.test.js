@@ -18,6 +18,10 @@ const FAKE_ARTALK = `#!${process.execPath}
 const { writeFileSync } = require('node:fs');
 const { createServer } = require('node:http');
 const [command, ...args] = process.argv.slice(2);
+if (command === 'gen') {
+  writeFileSync(args[1], 'login_timeout: 259200\\n');
+  process.exit(0);
+}
 if (command === 'admin') {
   writeFileSync('admin.json', JSON.stringify({ args, port: process.env.ATK_PORT, db: process.env.ATK_DB_NAME }));
   process.exit(0);
@@ -97,6 +101,8 @@ test('the embedded Artalk is started with a sync admin, proxied under /artalk an
 
   await until(() => manager.isRunning());
   assert.equal(readFileSync(join(dataDir, 'artalk', 'images', 'old.png'), 'utf8'), 'png');
+  // 設定檔用 Artalk 產生的預設值，網站的設定用環境變數蓋過
+  assert.match(readFileSync(join(dataDir, 'artalk', 'run', 'artalk.yml'), 'utf8'), /login_timeout/);
   const secrets = JSON.parse(readFileSync(join(dataDir, 'artalk', 'secrets.json'), 'utf8'));
   // 啟動前先用 artalk admin 設定同步用的管理員，資料庫與連接埠用環境變數傳入
   const admin = JSON.parse(readFileSync(join(dataDir, 'artalk', 'run', 'admin.json'), 'utf8'));

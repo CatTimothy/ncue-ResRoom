@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createServer } from 'node:http';
-import { app, auth, gql, login, post } from '../../../test/helpers.js';
+import { app, auth, gql, login, post, until, USER } from '../../../test/helpers.js';
 
 const SAVE = 'mutation ($settings: String!) { setExtensionSettings(key: "ARTALK", settings: $settings) { settings } }';
 const save = (settings) => gql(SAVE, { settings: JSON.stringify(settings) });
@@ -60,6 +60,12 @@ async function fakeArtalk() {
       users.push({ ...data, id: users.length + 1 });
       return reply(200, users.at(-1));
     }
+    if (url.pathname === '/api/v2/sites') {
+      if (req.method === 'GET') return reply(200, { sites: server.sites, count: server.sites.length });
+      if (server.sites.some((site) => site.name === data.name)) return reply(400, { msg: 'Site already exists' });
+      server.sites.push({ id: server.sites.length + 1, name: data.name, urls: data.urls });
+      return reply(200, server.sites.at(-1));
+    }
     const match = /^\/api\/v2\/users\/(\d+)$/.exec(url.pathname);
     if (req.method === 'PUT' && match) {
       const user = users.find((item) => item.id === Number(match[1]));
@@ -71,6 +77,7 @@ async function fakeArtalk() {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   server.users = users;
   server.adminToken = 'admin-token';
+  server.sites = [{ id: 1, name: 'Default Site', urls: [] }];
   server.url = `http://127.0.0.1:${server.address().port}`;
   return server;
 }
@@ -234,4 +241,21 @@ test('each account can have its own badge, which wins over the default and is ap
   await gql(SET, { u: 'own.badge', n: '', c: '#000000' });
   assert.equal(user.badge_name, '老師');
   assert.equal((await gql('{ artalkBadges { username } }')).data.artalkBadges.some((b) => b.username === 'own.badge'), false);
+});
+
+test('the site in the settings is created on Artalk when it does not exist yet', async (t) => {
+  const artalk = await fakeArtalk();
+  t.after(async () => {
+    await save({ server: '', site: '', ...NO_ADMIN });
+    artalk.close();
+  });
+  // 外部的 Artalk 沒有填站點名稱：用它的預設站點，不建立
+  await save({ mode: 'external', server: artalk.url, ...ADMIN, site: '' });
+  await until(() => artalk.sites.length === 1);
+  // 填了還不存在的站點：儲存設定後自動建立，只建立一次
+  await save({ site: '資源教室網站' });
+  await until(() => artalk.sites.some((site) => site.name === '資源教室網站'));
+  await save({ latestCount: 30 });
+  await account(LOGIN, { u: USER.username, p: USER.password }, {});
+  assert.deepEqual(artalk.sites.map((site) => site.name), ['Default Site', '資源教室網站']);
 });

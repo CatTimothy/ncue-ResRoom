@@ -115,11 +115,11 @@ function runOnce(spawnImpl, binary, args, options) {
 
 /**
  * 建立並開始管理內建的 Artalk。
- * install、spawnImpl、fetchImpl 讓測試可以換成假的；autoInstall 為 false 時不自動下載
+ * install、spawnImpl、fetchImpl 讓測試可以換成假的；autoInstall 為 false 時不自動下載；onReady 在 Artalk 開始服務後呼叫
  */
 export function createEmbeddedArtalk({
   db, dataDir, databaseUrl, siteUrl = null,
-  autoInstall = true, install = installArtalk, spawnImpl = spawn, fetchImpl = globalThis.fetch,
+  autoInstall = true, install = installArtalk, spawnImpl = spawn, fetchImpl = globalThis.fetch, onReady = () => {},
   log = (line) => console.log(`[artalk] ${line}`),
 }) {
   // DATA_DIR 可能是相對路徑（./data）；Artalk 以 run 資料夾為工作目錄執行，相對路徑會找不到執行檔
@@ -169,9 +169,7 @@ export function createEmbeddedArtalk({
   async function start(settings) {
     secrets ??= loadSecrets(dir);
     mkdirSync(workdir, { recursive: true });
-    // 設定都用環境變數；給一個空的設定檔，Artalk 才不會到使用者的家目錄產生預設的設定檔
     const configFile = join(workdir, 'artalk.yml');
-    if (!existsSync(configFile)) writeFileSync(configFile, '# 設定由網站用 ATK_ 環境變數傳入，見 src/extensions/artalk/embedded.js\n');
     const common = ['-w', workdir, '-c', configFile];
     port = settings.port;
     // 最常見的啟動失敗：同一台主機另外架設的 Artalk 已經用了預設的 23366
@@ -187,6 +185,17 @@ export function createEmbeddedArtalk({
     mkdirSync(imageDir, { recursive: true });
     const env = artalkEnv({ port, secrets, databaseUrl, siteUrl, imageDir, sessionDays: (await getLimits(db)).sessionDays });
     setStatus('starting');
+    // 設定檔用 Artalk 自己產生的預設值（沒有寫到的項目會是 0，例如登入有效時間），網站的設定再用 ATK_ 環境變數蓋過。
+    // 給 -c 指定位置，Artalk 才不會到使用者的家目錄產生設定檔。舊版留下的空白設定檔也換掉
+    if (!existsSync(configFile) || readFileSync(configFile, 'utf8').startsWith('# 設定由網站')) {
+      try {
+        await runOnce(spawnImpl, binary, ['gen', 'config', configFile, '-f', ...common], { cwd: workdir, env });
+      } catch (error) {
+        setStatus('failed', `無法產生 Artalk 的設定檔：${error.message}`);
+        scheduleRestart();
+        return;
+      }
+    }
     // 每次啟動都把同步用的管理員設成 secrets.json 的資料（不存在時建立）
     try {
       const { name, email, password } = secrets.admin;
@@ -225,6 +234,7 @@ export function createEmbeddedArtalk({
 
     if (await waitReady(current)) {
       setStatus('running');
+      onReady();
       restartDelay = 1000;
     } else if (child === current) {
       setStatus('failed', `Artalk 在 ${READY_TIMEOUT_MS / 1000} 秒內沒有開始服務，請看下方的輸出`);
