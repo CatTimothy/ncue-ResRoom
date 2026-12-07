@@ -104,6 +104,8 @@ export default {
 | `maxLength`（選填） | 只有 `text`：最多幾個字，預設 200 |
 | `secret`（選填） | 只有 `text`：`true` 時（例如密碼）只存在伺服器，網站與 `static.js` 讀到的一律是空字串，設定視窗顯示成密碼欄，也不會匯出 |
 | `format`（選填） | 只有 `text`：`'url'` 時要是 `http://` 或 `https://` 開頭的網址，空白表示沒有設定；`'color'` 時是 `#rrggbb` 的顏色，設定視窗顯示成選色器 |
+| `group`（選填） | 設定視窗的分區標題，寫在一區的第一項；之後沒有寫的項目屬於同一區 |
+| `showWhen`（選填） | `{ 另一項設定: 值 }`：條件都符合時才顯示這一項（值仍然會儲存），例如留言系統的外部伺服器網址只在 `{ mode: 'external' }` 時顯示 |
 | `attribute`（選填） | `true` 時把值寫成 `<html>` 的屬性，例如 `data-documents-preview-height="tall"`，樣式可以直接依設定調整；沒有 JavaScript 時的頁面與靜態網站也有 |
 
 讀取設定：網站用 `../../lib/siteConfig.js` 的 `extensionSettings(key)`，`static.js` 用 `site.settings[key]`，其他伺服器程式用 `src/extensions/state.js` 的 `extensionSettingsOf(db, key)`。三者都已經補上預設值。

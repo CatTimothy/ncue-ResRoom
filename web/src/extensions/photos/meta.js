@@ -8,12 +8,12 @@ export default {
   system: true,
   permissions: { MANAGE_ALBUMS: '相簿與照片' },
   settings: {
-    homeAlbums: { type: 'number', label: '首頁顯示的相簿數', description: '', unit: '本', default: 6, min: 1, max: 24 },
+    homeAlbums: { group: '首頁與活動剪影', type: 'number', label: '首頁顯示的相簿數', description: '', unit: '本', default: 6, min: 1, max: 24 },
     albumSectionPhotos: {
       type: 'number', label: '相簿清單每本先顯示的照片數', description: '活動剪影頁每本相簿先顯示的張數，其餘在單本相簿頁。', unit: '張', default: 24, min: 4, max: 100,
     },
     // 分享上傳連結（src/extensions/photos/upload-links.js）
-    linkMaxDays: { type: 'number', label: '上傳連結的有效天數上限', description: '建立連結時最多可以設定幾天。', unit: '天', default: 365, min: 1, max: 365 },
+    linkMaxDays: { group: '分享上傳連結', type: 'number', label: '上傳連結的有效天數上限', description: '建立連結時最多可以設定幾天。', unit: '天', default: 365, min: 1, max: 365 },
     linkDefaultDays: {
       type: 'number', label: '上傳連結的預設有效天數', description: '不能超過有效天數上限。', unit: '天', default: 7, min: 1, max: 365, atMost: 'linkMaxDays',
     },

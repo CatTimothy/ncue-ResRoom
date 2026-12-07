@@ -47,6 +47,23 @@ export function publicSettings(meta, settings) {
 export const withoutSecrets = (meta, values) => Object.fromEntries(Object.entries(values ?? {})
   .filter(([name]) => !meta?.settings[name]?.secret));
 
+/** 這項設定目前要不要顯示：showWhen 的每一項都和 values 相同時才顯示（值仍然會儲存） */
+export const isSettingShown = (definition, values) => Object.entries(definition.showWhen ?? {})
+  .every(([name, value]) => values[name] === value);
+
+/**
+ * 設定依 group 分區：[{ title, items: [[名稱, 定義]] }]。group 寫在一區的第一項，之後沒有寫的屬於同一區；
+ * 第一區沒有 group 時標題是空字串
+ */
+export function settingGroups(meta) {
+  const groups = [];
+  for (const [name, definition] of Object.entries(meta.settings)) {
+    if (definition.group !== undefined || !groups.length) groups.push({ title: definition.group ?? '', items: [] });
+    groups.at(-1).items.push([name, definition]);
+  }
+  return groups;
+}
+
 /** 數值的範圍說明，例如「1 到 365 天，0 表示不限」 */
 export const settingRange = ({ min, max, unit = '', unlimited = false }) => `${min} 到 ${max}${unit ? ` ${unit}` : ''}${unlimited ? '，0 表示不限' : ''}`;
 
@@ -121,6 +138,11 @@ export function metaProblems(meta) {
     if (typeof definition.label !== 'string' || typeof definition.description !== 'string') problems.push(`settings.${name} 缺少 label 或 description`);
     if (!isValidSetting(definition, definition.default)) problems.push(`settings.${name} 的 default 不正確`);
     if (definition.secret !== undefined && (definition.secret !== true || definition.type !== 'text')) problems.push(`settings.${name} 的 secret 只能用在 text，值是 true`);
+    if (definition.group !== undefined && (typeof definition.group !== 'string' || !definition.group.trim())) problems.push(`settings.${name} 的 group 要是區塊的標題`);
+    if (definition.showWhen !== undefined && (!isObject(definition.showWhen)
+      || Object.entries(definition.showWhen).some(([other, value]) => !Object.hasOwn(meta.settings, other) || other === name || !isValidSetting(meta.settings[other], value)))) {
+      problems.push(`settings.${name} 的 showWhen 要是 { 另一項設定: 那項設定的值 }`);
+    }
     if (definition.atMost !== undefined && meta.settings[definition.atMost]?.type !== 'number') problems.push(`settings.${name} 的 atMost 要是另一項數值設定的名稱`);
   }
   return problems;

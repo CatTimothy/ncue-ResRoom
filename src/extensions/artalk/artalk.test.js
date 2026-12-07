@@ -15,9 +15,9 @@ test('the Artalk server must be an http(s) URL; empty means comments are off', a
   assert.equal(defaults.mode, 'embedded');
   assert.equal(defaults.port, 23366);
 
-  assert.equal((await save({ server: 'javascript:alert(1)' })).errors[0].message, '「外部 Artalk 伺服器網址」須為 http:// 或 https:// 開頭的網址');
-  assert.equal((await save({ server: 'artalk.example.edu.tw' })).errors[0].message, '「外部 Artalk 伺服器網址」須為 http:// 或 https:// 開頭的網址');
-  assert.equal((await save({ site: 'x'.repeat(101) })).errors[0].message, '「Artalk 站點名稱」的值不正確');
+  assert.equal((await save({ server: 'javascript:alert(1)' })).errors[0].message, '「伺服器網址」須為 http:// 或 https:// 開頭的網址');
+  assert.equal((await save({ server: 'artalk.example.edu.tw' })).errors[0].message, '「伺服器網址」須為 http:// 或 https:// 開頭的網址');
+  assert.equal((await save({ site: 'x'.repeat(101) })).errors[0].message, '「站點名稱」的值不正確');
 
   const saved = await save({ server: 'https://artalk.example.edu.tw/', site: '資源教室' });
   assert.equal(saved.errors, undefined);

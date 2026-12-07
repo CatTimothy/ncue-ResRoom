@@ -2291,3 +2291,23 @@ a.button {
 .user-settings [role='tabpanel'] > .user-settings__section:first-child {
   border-top: 0;
 }
+
+/* 擴充功能設定視窗的分區（meta.js 的 group） */
+.settings-section {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.settings-section + .settings-section {
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.settings-section legend {
+  margin-bottom: 0.75rem;
+  padding: 0;
+  font-weight: 700;
+}

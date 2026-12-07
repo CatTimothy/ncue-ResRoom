@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { EXTENSION_METAS } from '../extensions/meta.js';
-import { metaProblems, settingAttributes, settingsOf, validSettings } from './extensionSettings.js';
+import { isSettingShown, metaProblems, settingAttributes, settingGroups, settingsOf, validSettings } from './extensionSettings.js';
 
 const META = {
   key: 'MY_DOCS',
@@ -49,4 +49,31 @@ test('每個擴充功能的 meta.js 格式一致；缺少欄位或設定寫錯�
   assert.match(metaProblems({ ...META, permissions: { manage: '管理' } }).join(), /權限 manage/);
   assert.match(metaProblems({ ...META, settings: { a: { label: 'a', default: true } } }).join(), /settings\.a 的 type/);
   assert.match(metaProblems({ ...META, settings: { limit: { ...settings.limit, default: 0 } } }).join(), /default/);
+});
+
+test('設定依 group 分區，showWhen 不符合的項目不顯示', () => {
+  const meta = {
+    settings: {
+      a: { type: 'toggle', label: 'A', description: '', default: true },
+      mode: { group: '伺服器', type: 'select', label: '模式', description: '', options: { x: 'X', y: 'Y' }, default: 'x' },
+      url: { showWhen: { mode: 'y' }, type: 'text', label: '網址', description: '', default: '' },
+      b: { group: '其他', type: 'toggle', label: 'B', description: '', default: false },
+    },
+  };
+  assert.deepEqual(settingGroups(meta).map((group) => [group.title, group.items.map(([name]) => name)]), [
+    ['', ['a']], ['伺服器', ['mode', 'url']], ['其他', ['b']],
+  ]);
+  assert.equal(isSettingShown(meta.settings.url, { mode: 'x' }), false);
+  assert.equal(isSettingShown(meta.settings.url, { mode: 'y' }), true);
+  assert.equal(isSettingShown(meta.settings.a, {}), true);
+});
+
+test('group 與 showWhen 的格式錯誤會被找出來', () => {
+  const base = { key: 'X', label: 'X', description: '', path: '/x', order: 1, system: false, permissions: {} };
+  const meta = (definition) => ({ ...base, settings: { on: { type: 'toggle', label: 'On', description: '', default: true }, x: { type: 'toggle', label: 'X', description: '', default: true, ...definition } } });
+  assert.deepEqual(metaProblems(meta({ group: '分區', showWhen: { on: true } })), []);
+  assert.match(metaProblems(meta({ group: '' }))[0], /group/);
+  assert.match(metaProblems(meta({ showWhen: { missing: true } }))[0], /showWhen/);
+  assert.match(metaProblems(meta({ showWhen: { on: 'yes' } }))[0], /showWhen/);
+  assert.match(metaProblems(meta({ showWhen: { x: true } }))[0], /showWhen/);
 });

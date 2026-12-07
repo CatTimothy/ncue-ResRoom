@@ -10,6 +10,7 @@ export default {
   // 內文的 PDF、Word 預覽（./preview.js）；網站在 <html> 加上 data-documents-preview 等屬性，樣式依此調整
   settings: {
     documentMaxMb: {
+      group: '上傳',
       type: 'number',
       label: '每份文件的大小上限',
       description: '上傳文件時每份的大小上限；也不會超過網站限制的「每個檔案的大小上限」。',
@@ -20,6 +21,7 @@ export default {
       unlimited: true,
     },
     preview: {
+      group: '預覽',
       type: 'toggle',
       label: '預覽功能',
       description: '內文的 PDF、Word 文件顯示預覽，訪客可以自己展開或收起。關閉時只顯示下載連結。',
@@ -27,6 +29,7 @@ export default {
       attribute: true,
     },
     previewHeight: {
+      showWhen: { preview: true },
       type: 'select',
       label: '預覽高度',
       description: '內文的文件預覽框的高度。',

@@ -1,10 +1,10 @@
 <script setup>
-import { ref, shallowRef } from 'vue';
+import { computed, ref, shallowRef } from 'vue';
 import EditorDialog from './EditorDialog.vue';
 import { useEditor } from '../composables/useEditor.js';
 import { extensionMeta } from '../extensions/meta.js';
 import { EXTENSIONS } from '../extensions/index.js';
-import { settingRange } from '../shared/extensionSettings.js';
+import { isSettingShown, settingGroups, settingRange } from '../shared/extensionSettings.js';
 import { saveExtensionSettings } from '../lib/api.js';
 import { extensionSettings, extensionStates } from '../lib/siteConfig.js';
 
@@ -30,6 +30,10 @@ function resetDefaults() {
   form.values = Object.fromEntries(Object.entries(extension.value.settings).map(([name, setting]) => [name, setting.default]));
   form.clear = Object.fromEntries(secretsSet.value.map((name) => [name, true]));
 }
+
+/** 有要顯示的項目的分區 */
+const visibleGroups = computed(() => (extension.value ? settingGroups(extension.value) : [])
+  .filter((group) => group.items.some(([, setting]) => isSettingShown(setting, form.values))));
 
 /** secret 的欄位說明 */
 const secretHint = (name) => (secretsSet.value.includes(name) ? '已設定；留空表示不變更。' : '尚未設定。');
@@ -65,46 +69,52 @@ defineExpose({ open });
     :error="error"
     @submit="submit"
   >
-    <div v-for="(setting, name) in extension?.settings" :key="name" class="field">
-      <label v-if="setting.type === 'toggle'" class="document-check">
-        <input v-model="form.values[name]" type="checkbox" />
-        {{ setting.label }}
-      </label>
-      <label v-else class="field">
-        <span>{{ setting.label }}{{ setting.unit ? `（${setting.unit}）` : '' }}</span>
-        <select v-if="setting.type === 'select'" v-model="form.values[name]">
-          <option v-for="(optionLabel, value) in setting.options" :key="value" :value="value">{{ optionLabel }}</option>
-        </select>
-        <input
-          v-else-if="setting.type === 'text' && setting.secret"
-          v-model.trim="form.values[name]"
-          type="password"
-          autocomplete="off"
-          :maxlength="setting.maxLength ?? 200"
-          :placeholder="secretsSet.includes(name) ? '••••••••' : ''"
-          :disabled="form.clear[name]"
-        />
-        <input v-else-if="setting.type === 'text' && setting.format === 'color'" v-model="form.values[name]" type="color" />
-        <input
-          v-else-if="setting.type === 'text'"
-          v-model.trim="form.values[name]"
-          :type="setting.format === 'url' ? 'url' : 'text'"
-          :maxlength="setting.maxLength ?? 200"
-          :placeholder="setting.format === 'url' ? 'https://' : ''"
-        />
-        <span v-else-if="setting.unlimited && form.values[name] === 0">不限</span>
-        <input v-else v-model.number="form.values[name]" type="number" required :min="setting.min" :max="setting.max" step="1" />
-      </label>
-      <label v-if="setting.type === 'number' && setting.unlimited" class="document-check">
-        <input type="checkbox" :checked="form.values[name] === 0" @change="setUnlimited(name, $event.target.checked)" />
-        不限
-      </label>
-      <label v-if="setting.secret && secretsSet.includes(name)" class="document-check">
-        <input v-model="form.clear[name]" type="checkbox" />
-        清除
-      </label>
-      <small v-if="setting.description || setting.type === 'number' || setting.secret">{{ setting.type === 'number' ? numberHint(setting) : '' }}{{ setting.secret ? secretHint(name) : '' }}{{ setting.description }}</small>
-    </div>
+    <!-- 依 meta.js 的 group 分區；showWhen 不符合的項目不顯示，例如外部伺服器的欄位只在執行方式是外部時 -->
+    <fieldset v-for="group in visibleGroups" :key="group.title" class="settings-section">
+      <legend v-if="group.title">{{ group.title }}</legend>
+      <template v-for="[name, setting] in group.items">
+        <div v-if="isSettingShown(setting, form.values)" :key="name" class="field">
+          <label v-if="setting.type === 'toggle'" class="document-check">
+            <input v-model="form.values[name]" type="checkbox" />
+            {{ setting.label }}
+          </label>
+          <label v-else class="field">
+            <span>{{ setting.label }}{{ setting.unit ? `（${setting.unit}）` : '' }}</span>
+            <select v-if="setting.type === 'select'" v-model="form.values[name]">
+              <option v-for="(optionLabel, value) in setting.options" :key="value" :value="value">{{ optionLabel }}</option>
+            </select>
+            <input
+              v-else-if="setting.type === 'text' && setting.secret"
+              v-model.trim="form.values[name]"
+              type="password"
+              autocomplete="off"
+              :maxlength="setting.maxLength ?? 200"
+              :placeholder="secretsSet.includes(name) ? '••••••••' : ''"
+              :disabled="form.clear[name]"
+            />
+            <input v-else-if="setting.type === 'text' && setting.format === 'color'" v-model="form.values[name]" type="color" />
+            <input
+              v-else-if="setting.type === 'text'"
+              v-model.trim="form.values[name]"
+              :type="setting.format === 'url' ? 'url' : 'text'"
+              :maxlength="setting.maxLength ?? 200"
+              :placeholder="setting.format === 'url' ? 'https://' : ''"
+            />
+            <span v-else-if="setting.unlimited && form.values[name] === 0">不限</span>
+            <input v-else v-model.number="form.values[name]" type="number" required :min="setting.min" :max="setting.max" step="1" />
+          </label>
+          <label v-if="setting.type === 'number' && setting.unlimited" class="document-check">
+            <input type="checkbox" :checked="form.values[name] === 0" @change="setUnlimited(name, $event.target.checked)" />
+            不限
+          </label>
+          <label v-if="setting.secret && secretsSet.includes(name)" class="document-check">
+            <input v-model="form.clear[name]" type="checkbox" />
+            清除
+          </label>
+          <small v-if="setting.description || setting.type === 'number' || setting.secret">{{ setting.type === 'number' ? numberHint(setting) : '' }}{{ setting.secret ? secretHint(name) : '' }}{{ setting.description }}</small>
+        </div>
+      </template>
+    </fieldset>
     <div>
       <button type="button" class="button button--small button--quiet" @click="resetDefaults">全部回復預設值</button>
     </div>
