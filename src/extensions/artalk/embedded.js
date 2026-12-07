@@ -4,7 +4,7 @@
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { extensionStates } from '../state.js';
 import { getLimits } from '../../lib/limits.js';
 import { EMBEDDED_SITE } from '../../../web/src/extensions/artalk/meta.js';
@@ -110,8 +110,10 @@ export function createEmbeddedArtalk({
   autoInstall = true, install = installArtalk, spawnImpl = spawn, fetchImpl = globalThis.fetch,
   log = (line) => console.log(`[artalk] ${line}`),
 }) {
-  const dir = artalkDir(dataDir);
-  const binary = artalkBinary(dataDir);
+  // DATA_DIR 可能是相對路徑（./data）；Artalk 以 run 資料夾為工作目錄執行，相對路徑會找不到執行檔
+  const dataRoot = resolve(dataDir);
+  const dir = artalkDir(dataRoot);
+  const binary = artalkBinary(dataRoot);
   const workdir = join(dir, 'run');
   const state = { status: 'stopped', message: '', lines: [] };
   let child = null;
@@ -246,13 +248,13 @@ export function createEmbeddedArtalk({
         setStatus('unsupported', unsupported);
         return;
       }
-      if (!isInstalled(dataDir)) {
+      if (!isInstalled(dataRoot)) {
         if (!autoInstall) {
           setStatus('missing', '還沒有下載 Artalk，請在網站主機執行 npm run artalk:install');
           return;
         }
         setStatus('installing', '正在下載 Artalk…');
-        installing ??= install({ dataDir, log: remember }).finally(() => { installing = null; });
+        installing ??= install({ dataDir: dataRoot, log: remember }).finally(() => { installing = null; });
         try {
           await installing;
         } catch (error) {

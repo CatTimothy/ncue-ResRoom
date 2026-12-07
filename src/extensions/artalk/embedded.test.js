@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { test } from 'node:test';
 import { app, gql } from '../../../test/helpers.js';
 import { artalkEnv, createEmbeddedArtalk, databaseEnv, PROXY_ORIGIN } from './embedded.js';
@@ -80,8 +80,9 @@ test('the embedded Artalk is started with a sync admin, proxied under /artalk an
   const port = await freePort();
   await save({ mode: 'embedded', port });
   fakeInstall(dataDir);
+  // DATA_DIR 常是相對路徑（./data），Artalk 在別的工作目錄執行也要找得到執行檔
   const manager = createEmbeddedArtalk({
-    db: app.db, dataDir, databaseUrl: 'postgres://svc:pw@127.0.0.1:5432/site', autoInstall: false, log: () => {},
+    db: app.db, dataDir: relative(process.cwd(), dataDir), databaseUrl: 'postgres://svc:pw@127.0.0.1:5432/site', autoInstall: false, log: () => {},
   });
   t.after(async () => {
     await manager.stop();
