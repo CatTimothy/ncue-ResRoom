@@ -370,14 +370,30 @@ h2 {
   margin-bottom: 2rem;
 }
 
-.settings-nav a {
+.settings-nav a,
+.settings-nav button {
   padding-block: 0.5rem;
   color: var(--text-soft);
   text-decoration: none;
 }
 
+/* 帳號設定視窗的分頁是按鈕 */
+.settings-nav--tabs {
+  margin-block: 1rem 0;
+}
+
+.settings-nav button {
+  padding-inline: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
 .settings-nav a:hover,
-.settings-nav a.is-current {
+.settings-nav a.is-current,
+.settings-nav button:hover,
+.settings-nav button.is-current {
   color: var(--text);
   box-shadow: inset 0 -3px var(--primary);
 }
@@ -2269,4 +2285,9 @@ a.button {
     animation-duration: 0.32s;
     animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
   }
+}
+
+/* 帳號設定的分頁：第一個區塊緊接在分頁下面，不用分隔線 */
+.user-settings [role='tabpanel'] > .user-settings__section:first-child {
+  border-top: 0;
 }
