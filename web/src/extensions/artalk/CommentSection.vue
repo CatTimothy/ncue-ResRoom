@@ -84,9 +84,11 @@ onBeforeUnmount(destroy);
 
 <template>
   <section v-if="visible" class="page comments" aria-label="留言">
-    <h2 class="comments__title">留言</h2>
-    <p v-if="error" role="alert" class="notice notice--error">{{ error }}</p>
-    <p v-if="artalkLoginError" role="alert" class="notice notice--error">{{ artalkLoginError }}</p>
-    <div ref="container"></div>
+    <div class="comments__box">
+      <h2 class="comments__title">留言</h2>
+      <p v-if="error" role="alert" class="notice notice--error">{{ error }}</p>
+      <p v-if="artalkLoginError" role="alert" class="notice notice--error">{{ artalkLoginError }}</p>
+      <div ref="container"></div>
+    </div>
   </section>
 </template>

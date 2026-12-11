@@ -6,9 +6,7 @@
 }
 
 .comments__title {
-  margin-bottom: 1rem;
-  padding-top: 2rem;
-  border-top: 1px solid var(--line);
+  margin: 0 0 1rem;
 }
 
 .latest-comments__text {
@@ -76,4 +74,11 @@
   overflow: auto;
   font-size: 0.8rem;
   white-space: pre-wrap;
+}
+
+/* 留言區加上邊框，看得出範圍 */
+.comments__box {
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
 }
